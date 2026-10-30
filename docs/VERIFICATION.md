@@ -1,5 +1,20 @@
 # Verification — 30 October 2026
 
+## Submission preparation
+
+`SUBMISSION.md` supplies the four requested form fields plus track and command reference text. All 14 short/full blocks were counted including spaces and internal line breaks: the longest short block is 260 characters; the longest full block is 1,454. Run-folder citations resolve to tracked artifacts. Description counts were checked against saved JSON, and both Sonnet traces were checked with the repository's overlap implementation: each has 15 completed loops and 23 overlapping pairs. Both reports record a peak of four admitted requests. Loop overlap includes queueing.
+
+| Command/check | Result |
+| --- | --- |
+| `npm test` | Exit 0; 72 tests passed, zero failures; includes the TypeScript build and offline network blocker |
+| Fresh local clone of `52c76f4`, then `npm ci` followed by `npm run demo` | Both exited 0. The clone began without `node_modules`, `dist` or `.env`. Installation used the npm cache with offline mode, audit and funding requests disabled; Node network calls were blocked by `scripts/offline.cjs`. Normal dependency install scripts remained enabled. The demo built automatically and produced two mock readings, 31 disagreements across 155 inputs and peak concurrency 4, without credentials. |
+| Independent tracked-source copy, then the same install/demo sequence | Also passed with the same mock counts; dependencies were installed into the copy, not linked from the working tree |
+| README / package / lockfile / `.nvmrc` | README's `npm run demo` matches the self-building A01 mock script. README and both package manifests specify Node.js 22.12+; `.nvmrc` pins 22.23.4, within that range. The exact minimum Node release was not separately tested. |
+| Source, dependencies and recorded live runs | Unchanged; README's saved-run inventory now includes all eight folders, including `runs/live-6-A01-sonnet` |
+| `git diff --check` | Passed |
+
+This verifies a fresh **local** clone and cached dependency installation, not a GitHub download or installation with an empty cache. The repository URL matches `origin`; remote visibility and judge access could not be checked offline and must be confirmed before submission. No new live provider calls were made. An independent reviewer failed to start because of a tool error; source/artifact self-review was completed instead. No commit was made.
+
 ## M4 judge-facing polish
 
 No provider calls, network requests, installs, heavy computation or commits were performed. Original `runs/` artifacts and `docs/prep/` are unchanged. The Mozaik 4.1.0 pin and tracked lockfile are unchanged; package and lockfile dependency declarations were compared and match.

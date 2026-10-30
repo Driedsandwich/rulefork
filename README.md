@@ -167,7 +167,7 @@ The live path uses Mozaik's model registry, default inference validation, struct
 
 ## Lessons from live runs
 
-All seven saved runs are retained, including failures. These observations concern a small shipping-rule example and its control, not model-wide rankings.
+All eight saved runs are retained, including failures. These observations concern a small shipping-rule example and its control, not model-wide rankings.
 
 | Saved run | Observed result | Lesson |
 | --- | --- | --- |
@@ -178,8 +178,9 @@ All seven saved runs are retained, including failures. These observations concer
 | [live-4-A01-haiku](runs/live-4-A01-haiku/report.json) | One reading; 0 / 164 disagreements; partial after rejected no-alternative reasoning exhausted repairs | Transport success is not ambiguity recall. The critic prevented a premature agreement conclusion. |
 | [live-4-C01-haiku](runs/live-4-C01-haiku/report.json) | One reading; 0 / 158 disagreements; complete, zero errors | Explicit after-voucher wording produced the expected control behavior. |
 | [live-5-A01-sonnet](runs/live-5-A01-sonnet/report.json) | Two readings; 35 / 164 disagreements; complete, zero errors | Sonnet found the missing interpretation in this run. This supports the recommended default, not a general accuracy claim. |
+| [live-6-A01-sonnet](runs/live-6-A01-sonnet/report.json) | Two readings; 35 / 165 disagreements; complete, zero errors | A further saved Sonnet run also found the split on A01; it does not broaden coverage beyond this rule. |
 
-M3's bounded retries and Scout schema change preceded the last three runs. Their success does not isolate the effect of each change. Historical costs are estimates at configured planning rates; mixed Sonnet/Haiku roles and broader live fixture coverage remain untested. No live provider calls were made for this M4 polish.
+M3's bounded retries and Scout schema change preceded the live-4 and live-5 runs. Their success does not isolate the effect of each change. Historical costs are estimates at configured planning rates; mixed Sonnet/Haiku roles and broader live fixture coverage remain untested. The M4 polish was verified offline; the later saved live-6 run is listed separately above.
 
 ## Limits, budget, and trace
 
