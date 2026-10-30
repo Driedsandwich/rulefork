@@ -1,56 +1,66 @@
 # RuleFork Evidence
 
-**Turn a business-rule disagreement into a reproducible test case.** RuleFork starts three interpreters and an ambiguity scout concurrently. They share candidate readings, claim different candidates when their tables converge, and submit evidence to a critic. A counterexample hunter executes accepted decision tables on common inputs. The reports show inputs where the answers differ and the wording behind each interpretation. If no additional supported reading is found, they say so without manufacturing disagreement.
+**Find the business decision hiding inside an ambiguous rule.** RuleFork Evidence helps product owners, business analysts and QA engineers turn plain-language policies into concrete tests before implementation. Three interpreter agents independently build executable decision tables while an ambiguity scout and counterexample hunter work alongside them. An evidence critic checks their readings, then the hunter executes them on identical inputs. The result is a Markdown report with disagreements, exact source wording and proposed clarifications, plus JSON and a trace. If the accepted readings agree on tested inputs, it says so; unfinished exploration is reported as incomplete.
 
-For product owners, business analysts, QA engineers, and developers translating shipping, discounts, eligibility, refund, or billing policies into code. Use the counterexamples in a requirements review before choosing an implementation.
+Built in TypeScript with **Mozaik 4.1.0**, pinned exactly with an npm lockfile, for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle).
 
-Entry for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle). Built in TypeScript on **Mozaik 4.1.0**, pinned exactly in `package.json` and the tracked npm lockfile.
+## The live result — two minutes for a judge
 
-**Live ambiguity detection is not yet demonstrated.** [Live run 1](runs/live-1/README.md) returned three identical before-voucher tables and **0 disagreements over 159 inputs**. The M2 coordination change detects duplicate readings and requests alternatives through shared state. Subsequent live runs encountered these failures:
+The saved [Sonnet A01 run](runs/live-5-A01-sonnet/report.md) found **two distinct readings and 35 disagreement witnesses across 164 inputs, with zero errors**, in about **44 seconds**. Its recorded estimate is **$0.090971**, using illustrative token rates, not a provider invoice. All roles used `claude-sonnet-5-5`. [Raw JSON](runs/live-5-A01-sonnet/report.json) · [trace](runs/live-5-A01-sonnet/trace.jsonl) · [grouped report with proposed wording](examples/judge-live-A01.md), rendered offline from that same JSON without new provider calls.
 
-| Supplied historical run | Result | Recorded failed calls |
-| --- | --- | --- |
-| [Gemini A01](runs/live-2-A01/summary.json), `gemini-3.5-flash` | Incomplete; 0 accepted readings | Six HTTP 429, four HTTP 503 |
-| [Gemini C01](runs/live-2-C01/summary.json), `gemini-3.5-flash` | Incomplete; 0 accepted readings | Eight HTTP 429 |
-| [Anthropic A01](runs/live-3-A01-haiku/summary.json), `claude-haiku-4-5` | Incomplete; one before-voucher reading; 0 disagreements | Scout HTTP 400 |
+The rule says:
 
-M3 adds bounded exponential retries, sanitized failure diagnostics, explicit partial results, role models, and a Scout schema compatibility fix supported by installed-source inspection. **M3 has only been tested offline; no successful live rerun is claimed.** The old traces discarded error bodies, so the historical 400 cause remains inferred. Examples under `examples/` are explicitly **mock**.
+> Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.
 
-## Run in two minutes — no credentials
+The split is whether **“orders of 5,000 credits or more”** uses the merchandise total **before** or **after** vouchers. Both readings retain the 600-credit shipping charge below the threshold. Two witnesses actually present in the live JSON:
 
-Requires **Node.js 22.12 or later** and npm (this revision tested on 22.22.3). This meets the Node 18-or-later platform requirement; the higher minimum accommodates Mozaik's CommonJS-to-ESM Cloud SDK loading and the pinned Google SDK. Installation needs network access; the mock demo and tests do not.
+| Merchandise / voucher | Before-voucher reading (I2) | After-voucher reading (I1) | Why it matters |
+| --- | --- | --- | --- |
+| 5,000 / 1 credits | Free shipping | 600 credits shipping | A one-credit voucher takes the payable amount to 4,999. The original order still meets 5,000. |
+| 6,000 / 1,001 credits | Free shipping | 600 credits shipping | Even an order above the threshold drops to 4,999 after the voucher. The timing of the threshold check changes the bill. |
+
+The [Haiku C01 control](runs/live-4-C01-haiku/report.md) explicitly specifies the after-voucher amount. It correctly retained **one reading, zero disagreements over 158 inputs, and zero errors**. The [Haiku A01 run](runs/live-4-A01-haiku/report.md) missed the second reading and ended **partial/incomplete**, not agreement. These are supplied live artifacts; M4's changes were verified offline only. One success and one control are evidence of working behavior, not a recall benchmark.
+
+**Parallel agents, shared decisions.** A single Mozaik `rule.ready` event launches three interpreter loops, the scout and the hunter without awaiting one another. Initial interpreters see no peer drafts. Shared `RuntimeState` holds candidate interpretations and their exclusive claims, critic feedback, accepted tables, test inputs and witnesses. Duplicate readers use that shared state to seek an alternative; each accepted table wakes the hunter to execute it on the common inputs. The saved Sonnet trace contains **15 completed loops, 23 overlapping loop pairs and a peak of 4 admitted requests**. Interpreter 1 and 2 overlap for **7,557 ms**; the scout and each initial interpreter overlap for **7,011 ms**. Loop lifetimes include queue waits, so overlap alone is not a measure of simultaneous provider computation. Recompute the table and overlaps with:
+
+```sh
+npm run trace -- runs/live-5-A01-sonnet/trace.jsonl
+```
+
+## Reproduce — mock without credentials
+
+Requires **Node.js 22.12 or later** and npm. This is within the Node 18-or-later platform requirement; the pinned Mozaik/Google SDK combination needs the higher minimum. From a fresh clone, install once, then run one command:
 
 ```sh
 npm ci
-npm run build
-npm test
 npm run demo
 ```
 
-If `node_modules` is already installed, skip `npm ci`; build, tests, and mock runs need no network access.
-
-The demo prints the paths to `report.md`, `report.json`, and `trace.jsonl` in a new timestamped `out/` directory. It makes **no provider calls**. Mozaik's “no API key — telemetry disabled” messages are expected; RuleFork deliberately disables Cloud telemetry.
-
-To choose a rule and output directory:
+The demo builds automatically and runs A01 in **mock mode with no provider calls or credentials**. Installation needs network access; the demo and tests do not. With dependencies installed, skip `npm ci`. It writes `report.md`, `report.json` and `trace.jsonl` into a new timestamped `out/` directory and prints their paths. Mozaik's “no API key — telemetry disabled” message is expected.
 
 ```sh
+npm test
+npm run rulefork -- C01 --mock --out out/control
 npm run rulefork -- A01 --mock --out out/shipping
 npm run trace -- out/shipping/trace.jsonl
-npm run rulefork -- C01 --mock --out out/control
 npm run rulefork -- --list
 ```
 
-For the requested bare CLI command, install the local executable once:
+Use a new `--out` directory each time; existing reports are protected. The bare CLI is available after `npm link`: `rulefork A01 --mock` or `rulefork examples/shipping.txt --mock`. Mock accepts fixture IDs or files exactly matching a fixture's policy. New policies require live mode. The supplied prep file contains **12 ambiguous fixtures and 3 controls, 15 total**; it has not been expanded to match the earlier brief's count.
+
+## Reproduce — live with credentials
+
+After the demo has built the CLI, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` locally. Review the planning rates and budget before running; never commit credentials.
 
 ```sh
-npm link
-rulefork A02 --mock
-rulefork examples/shipping.txt --mock
+cp .env.example .env
+# Edit .env: set ANTHROPIC_API_KEY. Keep the Sonnet defaults for the saved baseline.
+npm run rulefork -- A01 --live --out out/live-A01
+npm run rulefork -- C01 --live --out out/live-C01
+npm run trace -- out/live-A01/trace.jsonl
 ```
 
-`npm run rulefork -- ...` is the equivalent without a global link. Use a new `--out` directory each time; the CLI refuses to overwrite existing reports. Without `--out`, each run gets a timestamped directory.
-
-Mock accepts fixture IDs or a text file whose content exactly matches a supplied fixture policy. An arbitrary new policy needs live mode. The actual supplied dataset has **12 ambiguous fixtures (A01–A12) and 3 unambiguous controls (C01–C03), 15 total**; it was not expanded or relabelled.
+The default live configuration is **Anthropic Sonnet for every role**, including the scout and interpreters. Haiku can be selected for cheaper roles; Gemini `gemini-3.5-flash` is the alternative. See [model configuration](#live-model-configuration) for role overrides. Live responses, timings and witness counts can vary.
 
 ## Sample output — MOCK
 
@@ -75,7 +85,7 @@ The mock deliberately starts all readers with the same curated table and gives I
 
 For C01, which explicitly says to test the amount **after subtracting vouchers**, the flow retains one distinct table and two reviewed explanations that no additional supported reading exists. The report says no disagreement was found, not that the rule is mathematically proven unambiguous.
 
-See the current generated [shipping report](examples/coordinated-mock-A01/report.md), [JSON](examples/coordinated-mock-A01/report.json), [trace](examples/coordinated-mock-A01/trace.jsonl), and [control report](examples/coordinated-mock-C01/report.md). Reports include executable tables, row-level quotes, witnesses, candidate claims, duplicate detections, critic feedback, and each reader's outcome. Older `examples/mock-*` artifacts retain the original workflow for comparison.
+See the current generated [shipping report](examples/m4-mock-A01/report.md), [JSON](examples/m4-mock-A01/report.json), [trace](examples/m4-mock-A01/trace.jsonl), and [control report](examples/m4-mock-C01/report.md). Reports include executable tables, row-level quotes, witnesses, candidate claims, duplicate detections, critic feedback, and each reader's outcome. Older `examples/mock-*` artifacts retain the original workflow for comparison.
 
 ## Architecture
 
@@ -123,50 +133,53 @@ Duplicate detection checks canonical table equality and then output agreement on
 
 For a new text file, a contract-reader loop first proposes the common input/output schemas. Its assumptions are shown in the report. Fixture runs use the supplied schemas directly. Fixture classification, curated readings, expected inputs/outputs, and resolution questions are excluded from live prompts.
 
-The hunter combines model-proposed inputs with deterministic boundary generation from schema bounds, policy numbers, and table constants. It admits only inputs satisfying the shared schema and constraints, deduplicates them, and executes **every accepted table on each common input**. Tables use a bounded JSON expression DSL with FIRST-match semantics; model-generated code is never evaluated. Decimal calculations use 50 digits of precision. Markdown shows up to ten witnesses; JSON retains all found witnesses (search capped at 3,000 candidates).
+The hunter combines model-proposed inputs with deterministic boundary generation from schema bounds, policy numbers, and table constants. It admits only inputs satisfying the shared schema and constraints, deduplicates them, and executes **every accepted table on each common input**. Tables use a bounded JSON expression DSL with FIRST-match semantics; model-generated code is never evaluated. Decimal calculations use 50 digits of precision. Markdown groups witnesses with identical per-reading outputs, matched rows and evidence, then shows up to ten locally simplified representatives. A bounded host-only reduction re-executes all readings and preserves schema constraints. It does not claim a global minimum. JSON retains every original witness (search capped at 3,000 candidates). Draft clarifications express each accepted table in words; the author must choose and validate the intended policy.
 
-## Live mode — M3 ready for validation
+## Live model configuration
 
-Copy `.env.example` to `.env` locally and set **one** provider's real key. `.env` is ignored by git. The CLI loads it with dotenv.
-
-```sh
-cp .env.example .env
-# Edit .env: set GEMINI_API_KEY to your own key.
-npm run build
-npm run rulefork -- A01 --live --out out/m3-live-A01
-npm run trace -- out/m3-live-A01/trace.jsonl
-# Explicit after-voucher control: should not invent a competing reading.
-npm run rulefork -- C01 --live --out out/m3-live-C01
-# A new rule can be any UTF-8 text file, up to 12,000 characters:
-npm run rulefork -- my-rule.txt --live --out out/live-custom
-```
-
-Provider/model selection:
-
-| Environment setting | Gemini (default) | Anthropic alternative |
+| Environment setting | Recommended default | Alternative |
 | --- | --- | --- |
-| `RULEFORK_PROVIDER` | `gemini` | `anthropic` |
-| `RULEFORK_MODEL` when unset/empty | `gemini-3.5-flash` | `claude-haiku-4-5` |
-| Provider credential | `GEMINI_API_KEY` | `ANTHROPIC_API_KEY` |
+| `RULEFORK_PROVIDER` | `anthropic` | `gemini` |
+| `RULEFORK_MODEL` when unset/empty | `claude-sonnet-5-5` | `gemini-3.5-flash` |
+| Credential | `ANTHROPIC_API_KEY` | `GEMINI_API_KEY` |
+
+`RULEFORK_MODEL_INTERPRETER` (all three readers), `RULEFORK_MODEL_SCOUT`, `RULEFORK_MODEL_CRITIC`, `RULEFORK_MODEL_HUNTER`, and `RULEFORK_MODEL_DISCOVERY` each override the shared model independently. Empty values inherit `RULEFORK_MODEL`, then the provider default. All roles use the selected provider; cross-provider routing is not implemented. Mock ignores model overrides. `--mock` / `--live` override `RULEFORK_MODE`; mock remains the default mode.
+
+To try lower-cost roles while retaining Sonnet for the scout and interpreters:
 
 ```sh
-# After setting ANTHROPIC_API_KEY in .env:
-RULEFORK_PROVIDER=anthropic RULEFORK_MODEL=claude-haiku-4-5 \
-  npm run rulefork -- A01 --live --out out/live-anthropic
+RULEFORK_MODEL_CRITIC=claude-haiku-4-5 RULEFORK_MODEL_HUNTER=claude-haiku-4-5 \
+  npm run rulefork -- A01 --live --out out/live-mixed
 ```
 
-These are registered model names in the installed Mozaik 4.1.0 package, not claims about your provider account's availability. The provider environment names follow the [Mozaik reference](docs/prep/mozaik_reference.md) and native adapters. Unknown model/provider combinations fail before any request. `--mock` / `--live` override `RULEFORK_MODE`; mock is the default.
+This mixed configuration is supported but **has not been validated live**. The successful saved A01 run used Sonnet for every role. Discovery can also use Haiku through `RULEFORK_MODEL_DISCOVERY`; it runs only when an input/output contract must be inferred for a new rule.
 
-Optional overrides are `RULEFORK_MODEL_INTERPRETER` (all three readers), `RULEFORK_MODEL_SCOUT`, `RULEFORK_MODEL_CRITIC`, `RULEFORK_MODEL_HUNTER`, and `RULEFORK_MODEL_DISCOVERY`. Each inherits `RULEFORK_MODEL`, then the provider default, when empty. All roles use the selected provider; cross-provider routing is not implemented. Mock mode ignores model overrides. For example, after configuring Gemini credentials:
+For Gemini, set `GEMINI_API_KEY` locally and clear any Anthropic role overrides in `.env`:
 
 ```sh
-RULEFORK_MODEL=gemini-3.5-flash RULEFORK_MODEL_HUNTER=gemini-3.5-flash-lite \
-  npm run rulefork -- A01 --live --out out/m3-role-models
+RULEFORK_PROVIDER=gemini RULEFORK_MODEL=gemini-3.5-flash \
+  npm run rulefork -- A01 --live --out out/live-gemini
 ```
+
+For a new policy, replace A01 with a UTF-8 file such as `my-rule.txt` (up to 12,000 characters). Registered model/provider combinations are checked before calls; registration does not guarantee account availability. Credential names follow the [Mozaik reference](docs/prep/mozaik_reference.md) and installed native adapters.
 
 The live path uses Mozaik's model registry, default inference validation, structured output, and public native endpoint mappers. A small transport adapter uses the official provider SDKs with automatic retries **disabled** so the shared limiter counts every attempt. It forwards the Gemini output-token cap omitted by Mozaik 4.1.0's mapper and preserves `Retry-After` before Google's SDK drops response headers. Offline transport tests verify both adapters and the Scout's actual request. The Scout schema no longer sends `maxItems`, which the installed Anthropic schema helper demotes to description text; the host still enforces at most six hypotheses. See [code evidence and limits of the diagnosis](docs/API_NOTES.md#m3-scout-http-400-diagnosis-offline).
 
-For the rerun, inspect whether A01 produces grounded before/after-voucher tables and a witness such as `{merchandise_total:5000,voucher:600}`. Check that C01 has no invented alternative and that candidate claims/retries appear in the trace. Do not treat a clean exit or a mock replay as evidence of live recall. Preserve `runs/live-1` as the failed baseline.
+## Lessons from live runs
+
+All seven saved runs are retained, including failures. These observations concern a small shipping-rule example and its control, not model-wide rankings.
+
+| Saved run | Observed result | Lesson |
+| --- | --- | --- |
+| [live-1](runs/live-1/README.md), Gemini A01 | Three identical before-voucher tables; 0 / 159 disagreements | Independent prompts alone did not yield independent meanings. This motivated shared candidates and duplicate-triggered alternative search. |
+| [live-2-A01](runs/live-2-A01/summary.json), Gemini | No accepted readings; six 429 and four 503 failures | Provider availability must be distinguished from semantic agreement. |
+| [live-2-C01](runs/live-2-C01/summary.json), Gemini | No accepted readings; eight 429 failures | Even an unambiguous control is inconclusive if calls fail. |
+| [live-3-A01-haiku](runs/live-3-A01-haiku/summary.json) | One reading; Scout HTTP 400; incomplete | Wire-schema compatibility matters. The old body was not retained, so the inferred cause remains unproven. |
+| [live-4-A01-haiku](runs/live-4-A01-haiku/report.json) | One reading; 0 / 164 disagreements; partial after rejected no-alternative reasoning exhausted repairs | Transport success is not ambiguity recall. The critic prevented a premature agreement conclusion. |
+| [live-4-C01-haiku](runs/live-4-C01-haiku/report.json) | One reading; 0 / 158 disagreements; complete, zero errors | Explicit after-voucher wording produced the expected control behavior. |
+| [live-5-A01-sonnet](runs/live-5-A01-sonnet/report.json) | Two readings; 35 / 164 disagreements; complete, zero errors | Sonnet found the missing interpretation in this run. This supports the recommended default, not a general accuracy claim. |
+
+M3's bounded retries and Scout schema change preceded the last three runs. Their success does not isolate the effect of each change. Historical costs are estimates at configured planning rates; mixed Sonnet/Haiku roles and broader live fixture coverage remain untested. No live provider calls were made for this M4 polish.
 
 ## Limits, budget, and trace
 

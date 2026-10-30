@@ -157,10 +157,16 @@ test('all failed calls produce no fabricated readings or agreement', async () =>
   assert.equal(report.comparison, 'insufficient_readings'); assert.equal(report.readings.length, 0);
 });
 
-test('role configuration has flash default, independent overrides, and mock isolation', async () => {
+test('role configuration has Sonnet/Flash defaults, independent overrides, and mock isolation', async () => {
   const overrides = roleModelsFromEnv({ RULEFORK_MODEL_SCOUT: 'scout-model', RULEFORK_MODEL_CRITIC: 'critic-model' });
   assert.equal(resolveModels('live', 'gemini').interpreter, 'gemini-3.5-flash');
-  assert.equal(resolveModels('live', 'anthropic').interpreter, 'claude-haiku-4-5');
+  assert.equal(resolveModels('live', 'anthropic').interpreter, 'claude-sonnet-5-5');
+  assert.equal(resolveModels('live', 'anthropic').scout, 'claude-sonnet-5-5');
+  const cheaper = resolveModels('live', 'anthropic', undefined, { critic: 'claude-haiku-4-5', hunter: 'claude-haiku-4-5' });
+  assert.equal(cheaper.interpreter, 'claude-sonnet-5-5');
+  assert.equal(cheaper.scout, 'claude-sonnet-5-5');
+  assert.equal(cheaper.critic, 'claude-haiku-4-5');
+  assert.equal(cheaper.hunter, 'claude-haiku-4-5');
   const models = resolveModels('live', 'gemini', 'shared-model', overrides);
   assert.equal(models.scout, 'scout-model'); assert.equal(models.hunter, 'shared-model');
   assert.ok(Object.values(resolveModels('mock', 'gemini', 'ignored', overrides)).every(m => m === 'rulefork-fixture-mock'));

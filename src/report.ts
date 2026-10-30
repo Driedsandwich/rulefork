@@ -1,4 +1,5 @@
 import type { Report } from './app.js';
+import { clarification, groupWitnesses } from './report-summary.js';
 const cell = (x: string) => x.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replaceAll('\n', ' ');
 export function markdown(report: Report): string {
   const lines = [
@@ -12,6 +13,38 @@ export function markdown(report: Report): string {
       '**INCOMPLETE — no accepted readings available. Do not conclude agreement.**', '',
     `Distinct accepted readings: ${report.readings.length} · Peak concurrent requests: ${report.peakConcurrentRequests} · Estimated spent/reserved: $${report.estimatedSpentOrReservedUsd.toFixed(6)}`, '',
   ];
+  const groups = groupWitnesses(report.rule, report.readings, report.witnesses);
+  lines.push('## Decision for the rule author', '');
+  if (groups.length) {
+    lines.push(`Review ${groups.length} group(s) of disagreements, representing ${report.witnesses.length} observed witnesses. Choose the intended reading, replace the ambiguous wording, and rerun these inputs against the clarified rule.`, '',
+      '**Exact source wording implicated by the accepted readings:**', '');
+    const quotes = [...new Set(report.readings.flatMap(r => r.evidence.map(e => e.quote)))];
+    quotes.forEach(q => lines.push(`> ${cell(q)}`, ''));
+    lines.push('These are exact evidence spans, not a proven minimal ambiguous substring. The interpretations below explain which meaning changes.', '',
+      '**Suggested clarified wording — choose one option:**', '',
+      'Drafts are generated from the accepted tables, using the shared contract field names with spaces. They are proposals for author review, not newly validated policies. Preserve the contract definitions and units when adopting one.', '');
+    if ('input_schema' in report.rule) {
+      lines.push('Input terms in these drafts:', '', ...Object.entries(report.rule.input_schema.fields).map(([name, field]) =>
+        `- **${cell(name.replaceAll('_', ' '))}** (\`${cell(name)}\`): ${cell(field.description ?? field.type)}`), '');
+    }
+    for (const r of report.readings) lines.push(`- **${r.id}: ${cell(r.name)}** — ${cell(clarification(r))}`);
+    if (report.completeness !== 'complete') lines.push('', '**Exploration is incomplete; these options cover accepted readings only.**');
+    lines.push('');
+  } else lines.push('No confirmed split to clarify. Do not invent a competing wording; review any missing work and the limits of the search below.', '');
+  lines.push('## Counterexamples', '');
+  if (!groups.length) lines.push(report.status === 'incomplete' ? 'No confirmed disagreement; analysis incomplete.' : 'No disagreement found among the accepted readings on the tested inputs.', '');
+  else lines.push('Cases are grouped only when every reading has the same output, matched row and evidence quotes. Each group starts with its smallest observed input by total numeric magnitude/string or array content, then tries bounded reductions while preserving the group. All required fields remain. This is local simplification, not a globally minimal witness or proof of equivalence.', '');
+  for (const [i, group] of groups.slice(0, 10).entries()) {
+    const w = group.representative;
+    lines.push(`### Group ${i + 1} — ${group.count} observed witness(es)`, '',
+      `Representative${group.reduced ? ' (locally reduced and re-executed)' : ' (smallest observed)'}: ${cell(JSON.stringify(w.input))}`, '',
+      '| Reading | Result | Matched row |', '| --- | --- | --- |');
+    w.results.forEach(r => lines.push(`| ${r.readingId}: ${cell(r.name)} | ${cell(JSON.stringify(r.output))} | ${r.row} |`));
+    lines.push('', '**Why the readings split here:**', '');
+    w.results.forEach(r => lines.push(`- **${r.readingId}**: ${cell(report.readings.find(reading => reading.id === r.readingId)?.interpretation ?? r.name)} ${r.evidence.map(e => `Exact wording: “${cell(e.quote)}” — ${cell(e.explanation)}`).join(' ')}`));
+    lines.push('');
+  }
+  if (groups.length) lines.push(`Showing ${Math.min(10, groups.length)} of ${groups.length} groups. All ${report.witnesses.length} original witnesses remain in report.json; reduced representatives do not change the run's counts.`, '');
   lines.push('## Shared exploration', '', `${report.coordination.candidates.length} scout hypotheses; ${report.coordination.duplicates.length} matching drafts triggered alternative search. Hypotheses are not accepted interpretations.`, '');
   for (const c of report.coordination.candidates) lines.push(`- ${c.id} (${c.claimedBy === undefined ? 'unclaimed' : `claimed by I${c.claimedBy + 1}`}): ${cell(c.reading)} — quote: ${cell(c.quote)}`);
   for (const r of report.coordination.readers) lines.push(`- I${r.reader + 1}: ${r.status}; ${r.alternativeAttempts} alternative request(s). ${cell(r.reason)}`);
@@ -26,14 +59,6 @@ export function markdown(report: Report): string {
     });
     lines.push('');
   }
-  lines.push('## Counterexamples', '');
-  if (!report.witnesses.length) lines.push(report.status === 'incomplete' ? 'No confirmed disagreement; analysis incomplete.' : 'No disagreement found among the accepted readings on the tested inputs.', '');
-  for (const [i, w] of report.witnesses.slice(0, 10).entries()) {
-    lines.push(`### Witness ${i + 1}`, '', `Input: ${cell(JSON.stringify(w.input))}`, '', '| Reading | Result | Matched row |', '| --- | --- | --- |');
-    w.results.forEach(r => lines.push(`| ${r.readingId}: ${cell(r.name)} | ${cell(JSON.stringify(r.output))} | ${r.row} |`));
-    lines.push('', '**Wording implicated by these readings:**', '', ...w.wording.map(q => `> ${cell(q)}`), '');
-  }
-  if (report.witnesses.length > 10) lines.push(`Showing 10 of ${report.witnesses.length} witnesses; all are in report.json.`, '');
   lines.push('## Critic and execution', '', `The critic reviewed ${report.critiques.length} drafts; ${report.critiques.filter(c => !c.supported).length} were sent back. ${report.rejectedInputs} proposed inputs were invalid and excluded.`, '');
   report.critiques.filter(c => !c.supported).forEach(c => lines.push(`- I${c.reader + 1}, revision ${c.revision}: ${c.reasons.map(cell).join('; ')}`));
   if (report.errors.length) lines.push('', '**Errors:**', '', ...report.errors.map(e => `- ${cell(e)}`));

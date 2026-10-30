@@ -8,7 +8,7 @@ import { criticSchema, scoutSchema } from '../src/prompts.js';
 
 // Transport stubs exercise the real Mozaik mapper + official SDK, offline.
 // These are NOT live provider results or evidence of model availability.
-for (const [provider, model] of [['gemini', 'gemini-3.5-flash'], ['anthropic', 'claude-haiku-4-5']] as const) {
+for (const [provider, model] of [['gemini', 'gemini-3.5-flash'], ['anthropic', 'claude-haiku-4-5'], ['anthropic', 'claude-sonnet-5-5']] as const) {
   test(`${provider}: native mapping, explicit token cap, usage, and SDK retries disabled (stub transport)`, async () => {
     const previousFetch = globalThis.fetch;
     const key = provider === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY';

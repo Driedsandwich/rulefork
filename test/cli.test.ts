@@ -24,8 +24,10 @@ test('live credentials are required and failed live initialization still writes 
   const out = mkdtempSync(join(tmpdir(), 'rulefork-live-missing-'));
   const result = cli(['A01', '--live', '--out', out]);
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /GEMINI_API_KEY/);
+  assert.match(result.stderr, /ANTHROPIC_API_KEY/);
   const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
   assert.equal(report.status, 'incomplete');
+  assert.equal(report.models.interpreter, 'claude-sonnet-5-5');
+  assert.equal(report.models.scout, 'claude-sonnet-5-5');
   assert.ok(readFileSync(join(out, 'trace.jsonl'), 'utf8').includes('run.finished'));
 });

@@ -1,5 +1,27 @@
 # Verification — 30 October 2026
 
+## M4 judge-facing polish
+
+No provider calls, network requests, installs, heavy computation or commits were performed. Original `runs/` artifacts and `docs/prep/` are unchanged. The Mozaik 4.1.0 pin and tracked lockfile are unchanged; package and lockfile dependency declarations were compared and match.
+
+| Command/check | Result |
+| --- | --- |
+| `npm test` | Exit 0; **72 tests passed**, 0 failed, including all supplied fixtures and three controls; TCP and real fetch blocked |
+| `npm run build` | Exit 0; strict TypeScript build |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run demo -- --out examples/m4-mock-A01` | Exit 0; 2 readings, 31 disagreements / 155 inputs, peak 4 mock requests |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run rulefork -- C01 --mock --out examples/m4-mock-C01` | Exit 0; 1 reading, 0 disagreements / 155 inputs |
+| `npm run demo` in a temporary clean source copy, with the offline network blocker | Exit 0 from no `dist/` or `.env`; built automatically and produced 31 / 155 disagreements. Existing dependencies were linked into the copy; this checks the one-command build/demo path, not a new installation. |
+| `npm run trace -- runs/live-5-A01-sonnet/trace.jsonl` | Exit 0; 15 completed loops, 23 overlapping pairs; initial Interpreter 1/2 overlap 7,557 ms, Scout/interpreter overlap 7,011 ms |
+| `node --require ./scripts/offline.cjs --test dist/test/report.test.js` | Exit 0; five report regressions pass after final wording changes |
+| `git diff --check` | Exit 0; no whitespace errors |
+| `git diff --exit-code -- docs/prep package.json package-lock.json runs` | Exit 0; preparation, dependency files and original live artifacts unchanged |
+
+The first suite run found one stale CLI test expecting Gemini's credential after the default switched to Anthropic. The test now checks Anthropic's key and the default Sonnet role models; the subsequent full suite passed. New checks cover Sonnet's real mapper with stub transport, mixed-role resolution, grouping the 35 saved live witnesses into one group, a valid one-credit representative, bounded reduction, non-mutation of raw results, distinct output/row/evidence groups, and no invented clarification for the control.
+
+The new mock examples were generated offline. Their JSON `tracePath` values were made repository-relative for portability; other data remains as generated. Markdown was rerendered from their JSON after the final report wording change. `examples/judge-live-A01.md` was rendered offline from `runs/live-5-A01-sonnet/report.json`; it is not a new live run. The original trace spans 43.374 seconds, consistent with the README's approximate 44 seconds. Its $0.090971 is a recorded planning estimate.
+
+`npm ci` was intentionally not rerun: dependencies were already installed and no dependency change required a reinstall. The historical clean-install result below and the unchanged lockfile support the documented installation path, but a fresh network installation was not revalidated in M4. A subagent could not start due to a tool error; source/diff self-review and executable checks were used, without an independent-review claim.
+
 ## M3 reliability revision
 
 No live calls, network requests, dependency reinstalls, heavy computation, or commits were made. The existing Mozaik 4.1.0 pin and lockfile are unchanged. The three new `runs/*/summary.json` files summarize supplied historical live artifacts; they are not M3 reruns.

@@ -34,7 +34,7 @@ See .env.example for concurrency, RPM, retry, timeout, and budget settings.`);
     else throw new Error(`Unknown option or missing value: ${args[i]}`);
   }
   if (mode !== 'mock' && mode !== 'live') throw new Error('RULEFORK_MODE must be mock or live');
-  const provider = process.env.RULEFORK_PROVIDER ?? 'gemini';
+  const provider = process.env.RULEFORK_PROVIDER ?? 'anthropic';
   if (provider !== 'gemini' && provider !== 'anthropic') throw new Error('RULEFORK_PROVIDER must be gemini or anthropic');
   const fixtures = dataset().fixtures;
   let fixture = fixtures.find(f => f.id.toLowerCase() === source.toLowerCase());

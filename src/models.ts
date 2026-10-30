@@ -9,6 +9,6 @@ export function roleModelsFromEnv(env: NodeJS.ProcessEnv): RoleModels {
   }));
 }
 export function resolveModels(mode: 'mock' | 'live', provider: string, model?: string, overrides: RoleModels = {}): Record<Role, string> {
-  const fallback = model || (provider === 'gemini' ? 'gemini-3.5-flash' : 'claude-haiku-4-5');
+  const fallback = model || (provider === 'gemini' ? 'gemini-3.5-flash' : 'claude-sonnet-5-5');
   return Object.fromEntries(roles.map(role => [role, mode === 'mock' ? 'rulefork-fixture-mock' : overrides[role] || fallback])) as Record<Role, string>;
 }

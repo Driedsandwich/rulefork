@@ -1,66 +1,47 @@
-# RuleFork Evidence handoff
-
-## Current result
-
-**M3 reliability changes pass offline verification. Live recovery and successful ambiguity detection remain unverified.** No provider calls were made during M3.
-
-Historical evidence is preserved in `runs/`: [live-1](runs/live-1/README.md) has three identical A01 readings and no disagreements; [Gemini A01](runs/live-2-A01/summary.json) and [Gemini C01](runs/live-2-C01/summary.json) have zero accepted readings after 429/503 failures; [Haiku A01](runs/live-3-A01-haiku/summary.json) has one before-voucher reading and a Scout HTTP 400. The summaries were extracted from supplied `out/` artifacts, not newly produced provider runs. Old error bodies are unavailable.
-
-The likely Scout cause is its former `maxItems: 6` constraint: Mozaik forwards it unchanged, while the installed Anthropic helper demotes it from the strict schema to descriptive text. M3 removes that wire constraint and retains host enforcement. An offline test proves the request path and SDK behavior; it cannot prove the historical server's reason. [Source evidence](docs/API_NOTES.md#m3-scout-http-400-diagnosis-offline).
-
-Changes remain in the working tree. No commit, dependency change, or reinstall was performed.
+# RuleFork Evidence — M4 handoff
 
 ## What works
 
-- TypeScript CLI with Mozaik 4.1.0 pinned exactly; existing tracked lockfile retained. Node 22.12+ is required by the installed dependency/runtime combination.
-- Scout, three initial interpreters and hunter start overlapping Mozaik loops. A shared request guard admits up to four concurrent calls by default.
-- Scout hypotheses include exact quotes. Readers whose tables match an accepted reading claim different candidates synchronously in shared state, see existing readings, and receive alternative requests.
-- The critic checks support and can reject invented ambiguity even when quotes are real. Exact quote existence is checked independently by the host. No-alternative explanations are also reviewed.
-- At most two repairs and two alternative requests per reader. Persistent duplicate output yields **INCOMPLETE**, not agreement. Equivalent names/tables are not counted as extra readings; finite behavioral probes and reader-supplied distinguishing inputs support comparison.
-- All supplied **12 ambiguous fixtures and 3 controls** run offline. The prep file contains 15 total fixtures, not 15 ambiguous plus 3 controls; it remains unchanged.
-- Executable FIRST decision tables, decimal arithmetic, candidate-input validation, Markdown/JSON reports, task/attempt JSONL traces and per-task overlap summary.
-- Shared concurrency/RPM limiter and budget admission remain in place. Retries now use exponential backoff with jitter, honor Retry-After, and stop at retry-count, cumulative-wait, or run-deadline bounds.
-- Failed attempts expose HTTP status and short sanitized diagnostics in trace and both reports, even if a later retry succeeds. Credentials, request objects, and raw headers are excluded.
-- Partial output retains reviewed readings and executed witnesses, lists missing work, and never claims agreement from an incomplete exploration. An unavailable critic cannot accept a draft.
-- Per-role model overrides use the selected provider; Gemini defaults to `gemini-3.5-flash`. Every configured model is registered and validated before calls.
-- Gemini and Anthropic transport mapping, token caps, usage and disabled SDK retries are tested with offline HTTP stubs.
+The saved [Sonnet A01 run](runs/live-5-A01-sonnet/report.json) demonstrates two supported interpretations, 35 disagreements over 164 inputs, zero errors and about 44 seconds elapsed. Its $0.090971 cost is a planning estimate, not an invoice. The [Haiku C01 control](runs/live-4-C01-haiku/report.json) retained one reading with no disagreement over 158 inputs. The [Haiku A01 attempt](runs/live-4-A01-haiku/report.json) remained partial after failing to supply the second reading. All original live artifacts are preserved.
 
-## What is mocked or unverified
+M4 makes Anthropic `claude-sonnet-5-5` the live default for every role. Each role can be overridden independently; Haiku is available for cheaper roles, and Gemini `gemini-3.5-flash` remains the provider alternative. Mixed-role quality is not yet demonstrated live.
 
-Mock scouting, interpretations and hunter seeds use curated fixtures. Initial mock readers deliberately converge on one table, so the demo exercises shared alternative search. The mock critic compares with curated tables; its semantic rejections do not demonstrate a live critic's quality. One fabricated mock quote exercises repair. Mock latency is simulated, usage is unknown, and cost is zero. Execution, coordination, validation and trace collection are real.
+The Markdown report now puts the author's decision first: exact evidence wording, alternative draft clarifications, and grouped witnesses with small representative inputs. Groups preserve each reading's exact output, matched row and quote evidence. Bounded reductions validate the input and re-execute every accepted table before adoption. This is local simplification, not global minimization. Raw JSON retains all original witnesses. Draft wording is generated deterministically from the accepted tables; it does not choose the intended policy or verify a rewrite.
 
-The regression starts with the three **recorded live-1 tables**, then scripts supported alternatives and no-alternative responses. It proves that the host detects convergence and requests alternatives. It does not prove Gemini will supply those alternatives. The scout and critic may still share model blind spots or accept premature agreement. New-rule contract assumptions and account-specific costs also need live review. Planning rates are not verified prices.
+Mozaik's scout, three interpreters and hunter start concurrently. They coordinate candidate claims, accepted tables, critic feedback and witness inputs through shared state. The Sonnet trace has 15 completed loops, 23 overlapping pairs and a peak of four admitted requests. Limits, bounded retries, budget admission, partial-results handling and trace collection remain in place.
 
-## Run offline
+## What is mocked or still unverified
 
-With dependencies already installed, these commands work without network access:
+Mock scouting, interpretation, critic judgments and seed inputs are scripted from the supplied fixtures. Model latency is simulated; usage is unknown and cost is zero. Coordination, table execution, input validation, quote checks and traces are real. All 12 ambiguous fixtures and three controls are covered offline; the prep dataset is unchanged.
+
+M4 made no provider calls. The supplied live runs are evidence of earlier execution, not live validation of this revision. Recall across other rules, mixed Sonnet/Haiku quality, rewrite quality and account-specific pricing remain unmeasured. Exact quote presence does not prove semantic support. Finite search and correlated agents can miss ambiguity.
+
+## Run
+
+Use Node 22.12+ and npm. From a fresh clone:
 
 ```sh
-npm run build
-npm test
+npm ci
 npm run demo
-npm run trace -- examples/coordinated-mock-A01/trace.jsonl
 ```
 
-Current examples: [A01 mock report](examples/coordinated-mock-A01/report.md) and [C01 mock report](examples/coordinated-mock-C01/report.md). [Verification](docs/VERIFICATION.md) records commands/results. Older examples preserve the first workflow.
+With dependencies already installed, skip installation. The demo builds and creates a timestamped report directory without credentials. Run `npm test` for the offline suite. New [A01](examples/m4-mock-A01/report.md) and [C01](examples/m4-mock-C01/report.md) examples use the M4 report layout. The [judge-facing live report](examples/judge-live-A01.md) is an offline rendering of the unchanged Sonnet JSON.
 
-## Next live validation
-
-Set `GEMINI_API_KEY` in a local `.env` based on `.env.example`. Keep credentials out of git. Review planning rates, the USD admission budget, request limits and deadline. Use fresh output directories:
+For live mode, copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY`, and review the estimated budget and planning rates. Keep the default all-Sonnet configuration to match the saved success:
 
 ```sh
 npm run build
-npm run rulefork -- A01 --live --out out/m3-live-A01
-npm run trace -- out/m3-live-A01/trace.jsonl
-npm run rulefork -- C01 --live --out out/m3-live-C01
+npm run rulefork -- A01 --live --out out/live-A01
+npm run rulefork -- C01 --live --out out/live-C01
+npm run trace -- out/live-A01/trace.jsonl
 ```
 
-Default: `RULEFORK_PROVIDER=gemini`, model `gemini-3.5-flash`. Alternative: set `ANTHROPIC_API_KEY` and `RULEFORK_PROVIDER=anthropic`; leave `RULEFORK_MODEL` empty for `claude-haiku-4-5`. Use `my-rule.txt` instead of A01 for a new policy. Role overrides: `RULEFORK_MODEL_INTERPRETER`, `_SCOUT`, `_CRITIC`, `_HUNTER`, `_DISCOVERY` (each uses the full `RULEFORK_MODEL_` prefix). Empty overrides inherit `RULEFORK_MODEL`, then the provider default. All roles must use models registered for that provider. No additional model/account availability is claimed.
+Use fresh output directories. For a new rule, replace A01 with `my-rule.txt`. Role overrides are `RULEFORK_MODEL_INTERPRETER`, `_SCOUT`, `_CRITIC`, `_HUNTER`, `_DISCOVERY` (all use the full `RULEFORK_MODEL_` prefix). Empty overrides inherit `RULEFORK_MODEL`, then the provider default. For Gemini, set `RULEFORK_PROVIDER=gemini` and `GEMINI_API_KEY`, and clear Anthropic model overrides. See [README](README.md#live-model-configuration) for exact examples and [verification](docs/VERIFICATION.md) for commands and limitations.
 
-For A01, inspect whether the report contains grounded before/after-voucher readings and a real executed difference at `{merchandise_total:5000,voucher:600}`. In the trace, check `ambiguities.published`, `candidate.claimed`, `reading.duplicate` and `reading.alternative_requested`. For C01, require no fabricated competing reading. A reviewed `no_alternative` outcome is legitimate; budget or retry exhaustion must remain incomplete. Inspect `completeness`, `missingWork`, and `providerFailures`; partial witnesses apply only to accepted readings. Retry-After beyond the wait budget stops the task instead of retrying early. Do not increase costs blindly when quota is persistently exhausted. Preserve failed results as well as successes.
+## Next three improvements by scoring impact
 
-## Next three improvements, by scoring impact
+1. **Measure live recall and control behavior on a small, diverse set of rules.** Supports usefulness (30) and working behavior (25). Use a predefined call/cost budget, compare all-Sonnet with cheaper-role overrides, retain failures, and report false positives as well as found ambiguities. The current A01 success is not a general benchmark.
+2. **Close the clarification loop.** Supports usefulness (30) and README clarity (15). Let the author choose a draft, supply the clarified rule, and rerun the original witnesses against it. Confirm that the intended decision survives and the unwanted split disappears; do not accept a rewrite merely because it reads well.
+3. **Feed uncovered cases back to agents within existing limits.** Supports Mozaik coordination (30). Let hunter failures or unexplored candidate spans trigger specific bounded follow-up work. Preserve the critic, no-invention control and budget stops; avoid an unbounded agent loop.
 
-1. **Validate M3 recovery and coordination live on A01 and C01 first.** Highest impact on usefulness (30), Mozaik use (30), and working behavior (25). Measure grounded witness recall, false positives, alternative requests, latency and actual usage. First confirm that a model follows shared claims and that the critic catches unsupported assumptions. Use the role-model configuration to compare model diversity only after a small run succeeds. Expand fixture coverage later within an explicit call/cost budget. Keep failed runs as evidence.
-2. **Make counterexamples actionable for a rule owner.** Usefulness (30) and README clarity (15). Group equivalent witnesses, minimize their inputs, show precise conflicting spans, and accept a clarified rule to rerun the same witnesses. Keep the result grounded in executable before/after behavior.
-3. **Use hunter feedback for targeted exploration beyond the current three-reader cap.** Mozaik coordination (30) and working behavior (25). Let execution errors or unexplored candidate spans trigger bounded, specific follow-up tasks. Record coverage and termination reasons; retain the current budget and anti-invention rules. Do not add an unbounded multi-agent loop.
+Changes are left uncommitted for review. No dependency reinstall, heavy computation or external action was performed during M4.

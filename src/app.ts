@@ -70,7 +70,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
   const limits = { ...defaultLimits, ...options.limits };
   const state = new SharedState();
   const rt = defineRuntime<SharedState>();
-  const provider = options.provider ?? 'gemini';
+  const provider = options.provider ?? 'anthropic';
   const models = resolveModels(options.mode, provider, options.model, options.models);
   let guarded: GuardedRunner | undefined;
   let finished = false;
