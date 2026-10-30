@@ -1,0 +1,2112 @@
+{
+  "runId": "a6929cc9-e36f-4707-874b-0c77f91edd01",
+  "mode": "mock",
+  "status": "disagreement",
+  "rule": {
+    "id": "A01",
+    "domain": "Shipping",
+    "policy_text": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+    "input_schema": {
+      "additional_fields": false,
+      "fields": {
+        "merchandise_total": {
+          "type": "integer",
+          "description": "Merchandise value before vouchers, in credits.",
+          "minimum": 0
+        },
+        "voucher": {
+          "type": "integer",
+          "description": "Voucher reduction, in credits.",
+          "minimum": 0
+        }
+      },
+      "constraints": [
+        {
+          "op": "le",
+          "args": [
+            {
+              "field": "voucher"
+            },
+            {
+              "field": "merchandise_total"
+            }
+          ]
+        }
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "fields": {
+        "shipping": {
+          "type": "number",
+          "description": "Shipping charge in credits."
+        }
+      }
+    }
+  },
+  "schemaAssumptions": [],
+  "readings": [
+    {
+      "id": "I2",
+      "name": "Before vouchers",
+      "interpretation": "Use the merchandise value before vouchers.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "field": "merchandise_total"
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+          "explanation": "Use the merchandise value before vouchers."
+        },
+        {
+          "row": 0,
+          "quote": "orders of 5,000 credits or more",
+          "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+        },
+        {
+          "row": 1,
+          "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+          "explanation": "Use the merchandise value before vouchers."
+        },
+        {
+          "row": 1,
+          "quote": "orders of 5,000 credits or more",
+          "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+        }
+      ]
+    },
+    {
+      "id": "I3",
+      "name": "After vouchers",
+      "interpretation": "Use the merchandise value after vouchers.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "sub",
+                  "args": [
+                    {
+                      "field": "merchandise_total"
+                    },
+                    {
+                      "field": "voucher"
+                    }
+                  ]
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+          "explanation": "Use the merchandise value after vouchers."
+        },
+        {
+          "row": 0,
+          "quote": "orders of 5,000 credits or more",
+          "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+        },
+        {
+          "row": 1,
+          "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+          "explanation": "Use the merchandise value after vouchers."
+        },
+        {
+          "row": 1,
+          "quote": "orders of 5,000 credits or more",
+          "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+        }
+      ]
+    }
+  ],
+  "checkedInputs": 155,
+  "candidateInputs": 155,
+  "rejectedInputs": 0,
+  "witnesses": [
+    {
+      "input": {
+        "merchandise_total": 10000,
+        "voucher": 10000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 10000,
+        "voucher": 5001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 1
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 2
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 3
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 10
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 9
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 11
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 100
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 99
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 101
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 5000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 4999
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 600
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 599
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 601
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 2
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 3
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 10
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 9
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 11
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 100
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 99
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 101
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 5000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 4999
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 5001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 600
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 599
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 601
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5500,
+        "voucher": 501
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Before vouchers",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value before vouchers."
+            },
+            {
+              "row": 0,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        },
+        {
+          "readingId": "I3",
+          "name": "After vouchers",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+              "explanation": "Use the merchandise value after vouchers."
+            },
+            {
+              "row": 1,
+              "quote": "orders of 5,000 credits or more",
+              "explanation": "Interpretive choice: The threshold does not say whether an order is valued before or after vouchers."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "orders of 5,000 credits or more"
+      ]
+    }
+  ],
+  "critiques": [
+    {
+      "reader": 0,
+      "revision": 0,
+      "supported": false,
+      "reasons": [
+        "Row 0: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 1: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 0: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 1: quote is not an exact substring: \"[deliberately unsupported mock quote]\""
+      ]
+    },
+    {
+      "reader": 1,
+      "revision": 0,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 2,
+      "revision": 0,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 0,
+      "revision": 1,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 2,
+      "revision": 1,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 0,
+      "revision": 2,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 0,
+      "revision": 3,
+      "supported": true,
+      "reasons": []
+    }
+  ],
+  "errors": [],
+  "tasks": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "contextId": "37426b06-da06-4d50-bade-533764f19847",
+      "loopId": "0de1ac2a-d5f7-468c-a635-6b162e4688e4",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.228Z",
+      "endedAt": "2026-10-30T10:18:11.248Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/2",
+      "agent": "Interpreter-1",
+      "contextId": "aec8b7ba-7e4c-4b86-a624-cc4f57b1e3b0",
+      "loopId": "8f20ea9e-d4bb-405d-8479-65011b86341f",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.228Z",
+      "endedAt": "2026-10-30T10:18:11.259Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "contextId": "e4674ef8-48df-4bfc-b181-135fc2a7da7f",
+      "loopId": "d5845780-f9e9-4287-8efb-813724e53ebc",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.229Z",
+      "endedAt": "2026-10-30T10:18:11.266Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "contextId": "779dd826-dffc-4fe6-82fa-ebf2b7533f80",
+      "loopId": "bb35c783-43f2-4f9e-8277-3468b9805e19",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.229Z",
+      "endedAt": "2026-10-30T10:18:11.277Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "contextId": "a6d7c90e-3438-442d-ad07-106d29de9ed7",
+      "loopId": "77a0e06f-1133-4298-a345-4980c5dc7335",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.230Z",
+      "endedAt": "2026-10-30T10:18:11.266Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "contextId": "921d0624-a201-4a76-9a43-0bc3a2c65ee6",
+      "loopId": "5d570bb2-62d7-46bc-b5cf-da85ee3a1d05",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.259Z",
+      "endedAt": "2026-10-30T10:18:11.277Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/7",
+      "agent": "Evidence-critic",
+      "contextId": "26bde625-a062-4d83-8c44-290191185c6b",
+      "loopId": "dc31370b-fa71-4306-bd1f-7192228274ff",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.266Z",
+      "endedAt": "2026-10-30T10:18:11.282Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/8",
+      "agent": "Interpreter-1",
+      "contextId": "2713880e-5ff0-4d87-aa57-471d998d7eaa",
+      "loopId": "236e5647-cbb9-4116-8777-19eb265e439c",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.277Z",
+      "endedAt": "2026-10-30T10:18:11.304Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/9",
+      "agent": "Evidence-critic",
+      "contextId": "12f174cf-46c1-4431-999c-16c9de0cb451",
+      "loopId": "8f41f62c-e3f5-4aa7-a84c-7040850f031e",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.278Z",
+      "endedAt": "2026-10-30T10:18:11.296Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/10",
+      "agent": "Interpreter-3",
+      "contextId": "cdab743e-55cd-4459-9049-0f626673df75",
+      "loopId": "5157a35b-15a9-4f91-91ac-db742ffdef03",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.296Z",
+      "endedAt": "2026-10-30T10:18:11.343Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/11",
+      "agent": "Evidence-critic",
+      "contextId": "e09bda76-c103-4be0-a652-81cc3b1a2e2a",
+      "loopId": "6b11d238-9301-4613-a4ab-3a4a5a194318",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.304Z",
+      "endedAt": "2026-10-30T10:18:11.322Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/12",
+      "agent": "Interpreter-1",
+      "contextId": "84de0666-1716-4cdd-b37f-35d0c649e8ed",
+      "loopId": "fa979774-0a2a-43b9-8be0-a735cb7a2669",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.322Z",
+      "endedAt": "2026-10-30T10:18:11.348Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/13",
+      "agent": "Evidence-critic",
+      "contextId": "04a2adf8-8993-4cc9-9f10-f251d35c2c9f",
+      "loopId": "55f77f41-5a23-4aa8-bdc0-2be21d87e511",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.344Z",
+      "endedAt": "2026-10-30T10:18:11.361Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/14",
+      "agent": "Evidence-critic",
+      "contextId": "a048d04c-c74a-449a-b169-c35f4b4fb3b1",
+      "loopId": "56785249-30c1-4623-82e4-6e9a86634785",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.348Z",
+      "endedAt": "2026-10-30T10:18:11.366Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/15",
+      "agent": "Interpreter-1",
+      "contextId": "83de81c4-fa70-488f-8c9c-babd68560c0f",
+      "loopId": "173a10a9-b80e-4ea1-8549-285268d96656",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.369Z",
+      "endedAt": "2026-10-30T10:18:11.397Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/16",
+      "agent": "Evidence-critic",
+      "contextId": "0cc89f87-52bb-4dd4-99d8-904854066392",
+      "loopId": "55859c1d-26b7-4504-9139-097945e394bd",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.397Z",
+      "endedAt": "2026-10-30T10:18:11.412Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/17",
+      "agent": "Counterexample-hunter",
+      "contextId": "11f9f703-9a75-4031-a058-fd77ec7fad6d",
+      "loopId": "8e56ac38-5e01-44d4-82fd-51533d454e41",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.412Z",
+      "endedAt": "2026-10-30T10:18:11.430Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    }
+  ],
+  "peakConcurrentRequests": 4,
+  "estimatedSpentOrReservedUsd": 0,
+  "limits": {
+    "concurrent": 4,
+    "rpm": 60,
+    "maxCalls": 30,
+    "retries": 1,
+    "budgetUsd": 1,
+    "inputUsdPerMillion": 1,
+    "outputUsdPerMillion": 5,
+    "reserveUsd": 0.05,
+    "deadlineMs": 180000,
+    "requestTimeoutMs": 30000,
+    "maxOutputTokens": 4096
+  },
+  "tracePath": "examples/coordinated-mock-A01/trace.jsonl",
+  "coordination": {
+    "candidates": [
+      {
+        "id": "S1",
+        "quote": "orders of 5,000 credits or more",
+        "reading": "Use the merchandise value before vouchers.",
+        "rationale": "The threshold does not say whether an order is valued before or after vouchers.",
+        "claimedBy": 2
+      },
+      {
+        "id": "S2",
+        "quote": "orders of 5,000 credits or more",
+        "reading": "Use the merchandise value after vouchers.",
+        "rationale": "The threshold does not say whether an order is valued before or after vouchers.",
+        "claimedBy": 0
+      }
+    ],
+    "duplicates": [
+      {
+        "reader": 2,
+        "revision": 0,
+        "matches": "I2",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 0,
+        "revision": 1,
+        "matches": "I2",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 0,
+        "revision": 2,
+        "matches": "I3",
+        "basis": "identical decision table"
+      }
+    ],
+    "readers": [
+      {
+        "reader": 0,
+        "status": "no_alternative",
+        "reason": "MOCK: all curated fixture readings are represented; the fixture supplies no additional supported choice.",
+        "alternativeAttempts": 2
+      },
+      {
+        "reader": 1,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 0
+      },
+      {
+        "reader": 2,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 1
+      }
+    ]
+  }
+}

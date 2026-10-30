@@ -15,6 +15,7 @@ import { defaultLimits, GuardedRunner, type Limits } from './runner.js';
 import { compare, generateCandidates, type Witness } from './search.js';
 import { Trace, type Task } from './trace.js';
 import { markdown } from './report.js';
+import { matchingReading, parseCandidates, type Candidate, type Duplicate, type ReaderOutcome } from './coordination.js';
 
 export type RunOptions = {
   rule: Rule | { id: string; domain: string; policy_text: string };
@@ -28,11 +29,20 @@ export type Report = {
   critiques: { reader: number; revision: number; supported: boolean; reasons: string[] }[];
   errors: string[]; tasks: Task[]; peakConcurrentRequests: number; estimatedSpentOrReservedUsd: number;
   limits: Limits; tracePath: string;
+  coordination: { candidates: Candidate[]; duplicates: Duplicate[]; readers: ReaderOutcome[] };
 };
-type Slot = { revision: number; status: 'working' | 'accepted' | 'failed'; draft?: Reading; feedback: string[] };
+type Slot = {
+  revision: number; repairs: number; alternatives: number;
+  status: 'working' | 'accepted' | 'no_alternative' | 'failed';
+  draft?: Reading; noAlternative?: string; feedback: string[];
+  waitingAlternative?: boolean; candidate?: Candidate; reason: string;
+};
 class SharedState extends RuntimeState {
   rule?: Rule;
-  slots: Slot[] = Array.from({ length: 3 }, () => ({ revision: 0, status: 'working', feedback: [] }));
+  slots: Slot[] = Array.from({ length: 3 }, () => ({ revision: 0, repairs: 0, alternatives: 0, status: 'working', feedback: [], reason: '' }));
+  proposals: Candidate[] = [];
+  duplicates: Duplicate[] = [];
+  scoutDone = false;
   accepted = new Map<number, Reading>();
   candidates = new Map<string, Input>();
   critiques: Report['critiques'] = [];
@@ -84,7 +94,14 @@ export async function analyze(options: RunOptions): Promise<Report> {
   }
   function checkDone(): void {
     if (finished) return;
-    if (state.slots.every(s => s.status !== 'working') && !state.settled) {
+    // A duplicate can finish before the scout. Hold only that reader, not peers.
+    if (state.scoutDone) state.slots.forEach((slot, reader) => {
+      if (slot.status === 'working' && slot.waitingAlternative) {
+        slot.waitingAlternative = false;
+        emit('reading.alternative_requested', { reader });
+      }
+    });
+    if (state.scoutDone && state.slots.every(s => s.status !== 'working') && !state.settled) {
       state.settled = true; emit('readings.settled', { accepted: state.accepted.size });
     }
     if (state.settled && state.seedsDone && state.refinementDone && jobs.size === 0) {
@@ -94,7 +111,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
   function failAll(message: string): void {
     state.errors.push(message);
     state.slots.forEach(s => { if (s.status === 'working') s.status = 'failed'; });
-    state.seedsDone = true; state.refinementDone = true;
+    state.seedsDone = true; state.refinementDone = true; state.scoutDone = true;
   }
   function task(agent: Agent, kind: string, request: Record<string, unknown>, format: StructuredOutputFormat, complete: Job['complete']): void {
     if (finished) return;
@@ -131,32 +148,64 @@ export async function analyze(options: RunOptions): Promise<Report> {
     const agent = createAgent({ name: `Interpreter-${reader + 1}`, capabilities: ['interpret'], instruction: prompts.interpreterInstructions, tools: [], handlers: [] });
     const interpret = () => {
       const slot = state.slots[reader]!;
-      task(agent, 'interpret', { reader, revision: slot.revision, lens, feedback: slot.feedback }, prompts.readingSchema, (answer, error) => {
+      task(agent, 'interpret', {
+        reader, revision: slot.revision, lens, feedback: slot.feedback,
+        phase: slot.alternatives ? 'alternative' : 'initial',
+        ...(slot.alternatives ? { claimedCandidate: slot.candidate ?? null, candidates: state.proposals, existingReadings: [...state.accepted.values()] } : {}),
+      }, prompts.readingSchema, (answer, error) => {
         if (error) { slot.status = 'failed'; state.errors.push(`${agent.getManifest().name}: ${error}`); return; }
         try {
-          slot.draft = parseReading(answer, `I${reader + 1}`, state.rule!.input_schema, state.rule!.output_schema);
+          slot.draft = undefined; slot.noAlternative = undefined;
+          if (object(answer) && answer.outcome === 'no_alternative') {
+            if (!slot.alternatives || typeof answer.reason !== 'string' || !answer.reason.trim()) throw new Error('No-alternative outcome requires an alternative request and a reason');
+            slot.noAlternative = answer.reason;
+          } else {
+            slot.draft = parseReading(answer, `I${reader + 1}`, state.rule!.input_schema, state.rule!.output_schema);
+            if (object(answer) && typeof answer.distinguishing_input_json === 'string' && answer.distinguishing_input_json !== 'null') {
+              const input: unknown = JSON.parse(answer.distinguishing_input_json);
+              if (!validInput(input, state.rule!.input_schema)) throw new Error('Invalid distinguishing input');
+              addCandidates([input]);
+            }
+          }
           emit('reading.draft', { reader, revision: slot.revision }, agent.getId());
         } catch (e) { reject(reader, [String(e)]); }
       });
     };
-    agent.setHandlers([handler(['rule.ready','reading.rejected'], ({ event }) => {
+    agent.setHandlers([handler(['rule.ready','reading.rejected','reading.alternative_requested'], ({ event }) => {
       if (event.type === 'rule.ready') { interpret(); return; }
       const payload = event.payload as { reader: number };
       if (payload.reader !== reader) return;
       const slot = state.slots[reader]!;
-      if (slot.revision >= 2) {
-        slot.status = 'failed'; state.errors.push(`Interpreter-${reader + 1} exhausted 2 revisions: ${slot.feedback.join('; ')}`);
-      } else { slot.revision++; interpret(); }
+      if (event.type === 'reading.alternative_requested') {
+        if (slot.alternatives >= 2) {
+          slot.status = 'failed'; slot.reason = 'Alternative search exhausted without a supported new reading or reviewed no-alternative conclusion';
+          state.errors.push(`Interpreter-${reader + 1}: ${slot.reason}`); return;
+        }
+        // Claim before dispatch/yield: two peers cannot receive the same candidate.
+        slot.candidate = state.proposals.find(c => c.claimedBy === undefined);
+        if (slot.candidate) {
+          slot.candidate.claimedBy = reader;
+          emit('candidate.claimed', { reader, candidateId: slot.candidate.id }, agent.getId());
+        }
+        slot.alternatives++;
+      } else {
+        if (slot.repairs >= 2) {
+          slot.status = 'failed'; slot.reason = slot.feedback.join('; ');
+          state.errors.push(`Interpreter-${reader + 1} exhausted 2 repairs: ${slot.reason}`); return;
+        }
+        slot.repairs++;
+      }
+      slot.revision++; interpret();
     })]);
     return agent;
   });
   const critic = createAgent({ name: 'Evidence-critic', capabilities: ['critique'], instruction: prompts.criticInstructions, tools: [], handlers: [] });
   critic.setHandlers([handler(['reading.draft'], ({ event }) => {
     const { reader } = event.payload as { reader: number };
-    const slot = state.slots[reader]!, draft = slot.draft!;
-    task(critic, 'critic', { reader, draft }, prompts.criticSchema, (answer, error) => {
+    const slot = state.slots[reader]!, draft = slot.draft;
+    task(critic, 'critic', { reader, draft, noAlternative: slot.noAlternative, candidates: state.proposals, existingReadings: [...state.accepted.values()] }, prompts.criticSchema, (answer, error) => {
       if (error) { slot.status = 'failed'; state.errors.push(`Critic for I${reader + 1}: ${error}`); return; }
-      const deterministic = evidenceErrors(draft, state.rule!.policy_text);
+      const deterministic = draft ? evidenceErrors(draft, state.rule!.policy_text) : [];
       const valid = object(answer) && typeof answer.supported === 'boolean' && Array.isArray(answer.reasons) && answer.reasons.every(x => typeof x === 'string');
       const reasons = [...deterministic, ...(valid ? answer.reasons as string[] : ['Malformed critic verdict'])];
       const supported = valid && answer.supported === true && deterministic.length === 0;
@@ -164,9 +213,34 @@ export async function analyze(options: RunOptions): Promise<Report> {
       state.critiques.push({ reader, revision: slot.revision, supported, reasons });
       emit('reading.reviewed', { reader, revision: slot.revision, supported, reasons }, critic.getId());
       if (supported) {
-        state.accepted.set(reader, draft); slot.status = 'accepted';
-        emit('reading.accepted', { reader, revision: slot.revision, accepted: state.accepted.size }, critic.getId());
+        if (!draft) {
+          slot.status = 'no_alternative'; slot.reason = slot.noAlternative!;
+          emit('reading.no_alternative', { reader, reason: slot.reason }, critic.getId());
+          return;
+        }
+        // Re-read shared accepted state at completion, not the critic's earlier snapshot.
+        const match = matchingReading(state.rule!, draft, [...state.accepted.values()], [...state.candidates.values()]);
+        if (match) {
+          const duplicate = { reader, revision: slot.revision, matches: match.reading.id, basis: match.basis };
+          state.duplicates.push(duplicate); emit('reading.duplicate', duplicate, critic.getId());
+          slot.feedback = [`Matches ${match.reading.id}: ${match.basis}. Explore a different text-supported reading, supply a distinguishing input if probes missed the difference, or explain why no additional plausible reading exists.`];
+          slot.waitingAlternative = true;
+        } else {
+          state.accepted.set(reader, draft); slot.status = 'accepted'; slot.reason = 'Supported reading with a distinct table/output on current probes';
+          emit('reading.accepted', { reader, revision: slot.revision, accepted: state.accepted.size }, critic.getId());
+        }
       } else reject(reader, reasons);
+    });
+  })]);
+  const scout = createAgent({ name: 'Ambiguity-scout', capabilities: ['scout'], instruction: prompts.scoutInstructions, tools: [], handlers: [] });
+  scout.setHandlers([handler(['rule.ready'], () => {
+    task(scout, 'scout', {}, prompts.scoutSchema, (answer, error) => {
+      try {
+        if (error) throw new Error(error);
+        state.proposals = parseCandidates(answer, state.rule!.policy_text);
+        emit('ambiguities.published', { candidates: state.proposals }, scout.getId());
+      } catch (e) { state.errors.push(`Scout: ${String(e)}`); }
+      state.scoutDone = true;
     });
   })]);
   const hunter = createAgent({ name: 'Counterexample-hunter', capabilities: ['hunt','execute'], instruction: prompts.hunterInstructions, tools: [], handlers: [] });
@@ -221,7 +295,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
     const inner = options.runner ?? (options.mode === 'mock' ? new MockRunner(options.mockRepair ?? true) : liveRunner(provider, model, limits));
     guarded = new GuardedRunner(inner, limits, trace);
     rt.initializeRuntime({ state, inferenceRunnerConfig: { runner: guarded } });
-    [observer, human, ...interpreters, critic, hunter, discoverer].forEach(rt.join);
+    [observer, human, scout, ...interpreters, critic, hunter, discoverer].forEach(rt.join);
     trace.write({ kind: 'run.started', model, provider: options.mode === 'mock' ? 'none' : provider, limits });
     timer = setTimeout(() => {
       guarded!.stop(); failAll('Run deadline reached; in-flight tasks are incomplete');
@@ -248,7 +322,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
   finally { if (timer) clearTimeout(timer); guarded?.stop(); }
   recompute();
   const errors = [...state.errors, ...state.search.errors];
-  const complete = state.accepted.size === 3 && state.search.checked > 0 && errors.length === 0;
+  const complete = state.slots.every(s => s.status === 'accepted' || s.status === 'no_alternative') && state.accepted.size > 0 && state.scoutDone && state.search.checked > 0 && errors.length === 0;
   const report: Report = {
     runId, mode: options.mode, status: complete ? state.search.witnesses.length ? 'disagreement' : 'agreement_on_tested_inputs' : 'incomplete',
     rule: state.rule ?? options.rule, schemaAssumptions: state.schemaAssumptions,
@@ -256,6 +330,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
     checkedInputs: state.search.checked, candidateInputs: state.candidates.size, rejectedInputs: state.rejectedInputs,
     witnesses: state.search.witnesses, critiques: state.critiques, errors, tasks: [...trace.tasks.values()],
     peakConcurrentRequests: guarded?.peak ?? 0, estimatedSpentOrReservedUsd: guarded ? guarded.spentEstimate + guarded.reserved : 0, limits, tracePath: trace.path,
+    coordination: { candidates: state.proposals, duplicates: state.duplicates, readers: state.slots.map((s, reader) => ({ reader, status: s.status, reason: s.reason, alternativeAttempts: s.alternatives })) },
   };
   trace.write({ kind: 'run.finished', status: report.status, checkedInputs: report.checkedInputs, witnesses: report.witnesses.length, errors });
   writeFileSync(join(options.out, 'report.json'), JSON.stringify(report, null, 2) + '\n');

@@ -1,6 +1,45 @@
 # Verification — 30 October 2026
 
-Environment: Node 22.23.4, TypeScript 5.9.3, Mozaik core 4.1.0. All verification below occurred during the event. No live provider calls were made.
+## Convergence revision after live run 1
+
+Environment for this revision: **Node 22.22.3**, TypeScript 5.9.3, Mozaik core 4.1.0. No network/provider calls, installs, heavy computation or commits were performed. The existing lockfile is unchanged. [Live run 1](../runs/live-1/README.md) was a real Gemini run performed before this revision and failed to detect A01's ambiguity; its raw artifacts are unchanged.
+
+| Command/check | Result |
+| --- | --- |
+| `npm test` before changes | Exit 0; original 44 tests passed |
+| `npm run build` | Exit 0; strict TypeScript build |
+| `npm test` after changes | Exit 0; **54 tests passed**, 0 failed, TCP and real fetch blocked |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run demo -- --out examples/coordinated-mock-A01` | Exit 0; A01 produced 31 disagreements / 155 inputs, 2 distinct readings, peak 4 mock calls |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run rulefork -- C01 --mock --out examples/coordinated-mock-C01` | Exit 0; C01 produced 0 disagreements / 155 inputs, 1 distinct reading, peak 4 mock calls |
+| `node --require ./scripts/offline.cjs` with the artifact-refresh script below | Exit 0; refreshed both examples after making initial mock readers deliberately converge; A01: 17 loops, 3 duplicate detections, 2 distinct claims, 31 / 155 disagreements; C01: 14 loops, 2 reviewed no-alternative outcomes, 0 / 155 disagreements |
+| `npm run trace -- examples/coordinated-mock-A01/trace.jsonl` | Exit 0; per-task table, 17 completed loops and **23 overlapping pairs**, including scout/interpreter overlap |
+| `git diff --check` | Exit 0; no whitespace errors |
+| `git diff --exit-code -- docs/prep package.json package-lock.json runs/live-1/report.json runs/live-1/report.md runs/live-1/trace.jsonl` | Exit 0; prep, dependency pins/lockfile and original live artifacts unchanged |
+
+Final artifact refresh used the already-built application, only on the two new mock directories created during this revision:
+
+```js
+const { analyze } = require('./dist/src/app.js');
+const { dataset, publicRule } = require('./dist/src/domain.js');
+(async () => {
+  for (const id of ['A01', 'C01']) {
+    await analyze({
+      rule: publicRule(dataset().fixtures.find(f => f.id === id)),
+      mode: 'mock', out: `examples/coordinated-mock-${id}`,
+    });
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
+```
+
+`test/convergence.test.ts` checks the original live result (3 identical tables; 0 / 159), then replays those initial tables with scripted follow-up responses. It checks slow-scout overlap, shared claims, alternative requests, an executed voucher witness, bounded repeated convergence, rejection of premature no-alternative claims, behavioral matching, distinguishing inputs, malformed scout evidence, and invented control readings with authentic quotes. All three controls still pass. Mock semantic judgments are fixture-oracle judgments, not live-model evidence.
+
+Existing workflow assertions now count distinct fixture readings rather than requiring three duplicate-inclusive outputs; initial prompt isolation remains tested, while follow-up sharing is explicitly tested. With five initial loops and four admission slots, a deadline can leave admitted calls timed out and a queued call failed before admission; the timeout test verifies both terminal states. No original expected business-rule outcomes were changed.
+
+Final review used source/diff inspection and these offline tests. An independent subagent could not start because of an environment error, so no independent-review claim is made. Revised provider behavior and semantic quality remain unverified until the owner reruns live mode.
+
+## Original implementation verification (historical)
+
+Environment then: Node 22.23.4, TypeScript 5.9.3, Mozaik core 4.1.0. The checks in this historical section preceded live run 1; they made no live provider calls.
 
 | Command | Result |
 | --- | --- |

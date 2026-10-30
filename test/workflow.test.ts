@@ -17,7 +17,9 @@ for (const f of dataset().fixtures) {
     const report = await analyze({ rule: publicRule(f), mode: 'mock', out: out() });
     assert.deepEqual(report.errors, []);
     assert.equal(report.status, f.disagreement_cases.length ? 'disagreement' : 'agreement_on_tested_inputs');
-    assert.equal(report.readings.length, 3);
+    assert.equal(report.readings.length, f.readings.length, 'retain every distinct curated reading, without counting duplicates');
+    assert.equal(report.coordination.readers.length, 3);
+    assert.ok(report.coordination.readers.every(r => r.status === 'accepted' || r.status === 'no_alternative'));
     assert.ok(report.peakConcurrentRequests >= 2);
     assert.ok(overlaps(report.tasks).some(pair => pair.a.startsWith('Interpreter-') && pair.b.startsWith('Interpreter-')));
     assert.ok(report.critiques.some(c => !c.supported));
@@ -41,7 +43,7 @@ for (const f of dataset().fixtures) {
     assert.match(readFileSync(join(report.tracePath, '../report.md'), 'utf8'), /MOCK/);
   });
 }
-test('live-facing interpreter prompts keep fixture answers and other readings hidden', async () => {
+test('live-facing prompts hide fixture answers; only alternative requests share generated readings', async () => {
   const mock = new MockRunner(false), requests: Record<string, unknown>[] = [];
   const runner: InferenceRunner = {
     async run(input) {
@@ -51,7 +53,9 @@ test('live-facing interpreter prompts keep fixture answers and other readings hi
   };
   await analyze({ rule: publicRule(dataset().fixtures[0]!), mode: 'mock', out: out(), runner });
   const interpretations = requests.filter(r => r.kind === 'interpret');
-  assert.equal(interpretations.length, 3);
+  assert.equal(interpretations.filter(r => r.phase === 'initial').length, 3);
+  assert.ok(interpretations.some(r => r.phase === 'alternative' && Array.isArray(r.existingReadings)));
+  assert.ok(interpretations.filter(r => r.phase === 'initial').every(r => !Object.hasOwn(r, 'existingReadings')));
   for (const request of interpretations) {
     for (const hidden of ['classification','title','ambiguity','readings','disagreement_cases','agreement_cases','resolution_question','counts']) {
       assert.ok(!Object.hasOwn(request, hidden)); assert.ok(!Object.hasOwn(request.rule as object, hidden));
@@ -86,7 +90,8 @@ test('malformed output, persistent rejection, and timeout terminate without an u
   const stalled: InferenceRunner = { async run() { return new Promise(() => {}); }, async *stream() {} };
   const timeout = await analyze({ rule: publicRule(dataset().fixtures[0]!), mode: 'mock', out: out(), runner: stalled, limits: { deadlineMs: 30 } });
   assert.equal(timeout.status, 'incomplete');
-  assert.ok(timeout.tasks.every(t => t.status === 'timeout'));
+  assert.ok(timeout.tasks.some(t => t.status === 'timeout'));
+  assert.ok(timeout.tasks.every(t => t.status === 'timeout' || t.status === 'failed'));
 });
 test('new-rule contract discovery feeds the same schema to concurrent readers (scripted runner)', async () => {
   const fixture = dataset().fixtures[0]!, requests: Record<string, any>[] = [];
@@ -104,6 +109,6 @@ test('new-rule contract discovery feeds the same schema to concurrent readers (s
   assert.deepEqual(report.schemaAssumptions, ['Scripted contract for offline coverage.']);
   assert.equal(requests[0]!.kind, 'discover');
   const inputs = requests.filter(r => r.kind === 'interpret').map(r => r.rule.input_schema);
-  assert.equal(inputs.length, 3);
+  assert.ok(inputs.length >= 3);
   inputs.forEach(s => assert.deepEqual(s, fixture.input_schema));
 });

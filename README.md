@@ -1,14 +1,16 @@
 # RuleFork Evidence
 
-**Turn a business-rule disagreement into a reproducible test case.** RuleFork asks three independent interpreters to formalize the same plain-language rule, checks their quoted evidence, and executes their decision tables on common inputs. It shows the inputs where their answers differ and the wording behind each interpretation. When the readings agree on the tested inputs, it says so.
+**Turn a business-rule disagreement into a reproducible test case.** RuleFork starts three interpreters and an ambiguity scout concurrently. They share candidate readings, claim different candidates when their tables converge, and submit evidence to a critic. A counterexample hunter executes accepted decision tables on common inputs. The reports show inputs where the answers differ and the wording behind each interpretation. If no additional supported reading is found, they say so without manufacturing disagreement.
 
 For product owners, business analysts, QA engineers, and developers translating shipping, discounts, eligibility, refund, or billing policies into code. Use the counterexamples in a requirements review before choosing an implementation.
 
-Entry for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle). Built in TypeScript on **Mozaik 4.1.0**, pinned exactly with a committed npm lockfile. No live provider results are claimed: the checked-in examples and evaluation results are **mock**.
+Entry for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle). Built in TypeScript on **Mozaik 4.1.0**, pinned exactly in `package.json` and the tracked npm lockfile.
+
+**Live run 1 was real and failed to find A01's ambiguity.** [The recorded run](runs/live-1/README.md), using Gemini `gemini-3.5-flash-lite`, returned three identical before-voucher tables and **0 disagreements over 159 inputs**. This exposed a coordination failure: concurrent copies of the same model converged. The current flow detects that convergence and asks for alternatives through shared state. Offline regression tests replay the recorded tables; **the revised flow has not yet been rerun against a real provider**. Examples under `examples/` are explicitly **mock**.
 
 ## Run in two minutes — no credentials
 
-Requires **Node.js 22.12 or later** and npm (tested on 22.23.4). This meets the Node 18-or-later platform requirement; the higher minimum accommodates Mozaik's CommonJS-to-ESM Cloud SDK loading and the pinned Google SDK. Installation needs network access; the mock demo and tests do not.
+Requires **Node.js 22.12 or later** and npm (this revision tested on 22.22.3). This meets the Node 18-or-later platform requirement; the higher minimum accommodates Mozaik's CommonJS-to-ESM Cloud SDK loading and the pinned Google SDK. Installation needs network access; the mock demo and tests do not.
 
 ```sh
 npm ci
@@ -16,6 +18,8 @@ npm run build
 npm test
 npm run demo
 ```
+
+If `node_modules` is already installed, skip `npm ci`; build, tests, and mock runs need no network access.
 
 The demo prints the paths to `report.md`, `report.json`, and `trace.jsonl` in a new timestamped `out/` directory. It makes **no provider calls**. Mozaik's “no API key — telemetry disabled” messages are expected; RuleFork deliberately disables Cloud telemetry.
 
@@ -54,17 +58,16 @@ One executed counterexample:
 
 | Reading | Threshold basis | Executed result |
 | --- | --- | --- |
-| I1 | Before vouchers | `{"shipping":0}` |
-| I2 | After vouchers | `{"shipping":600}` |
-| I3 | Before vouchers | `{"shipping":0}` |
+| Before vouchers | Merchandise total | `{"shipping":0}` |
+| After vouchers | Merchandise total minus voucher | `{"shipping":600}` |
 
 Implicated wording: **“orders of 5,000 credits or more”**. The decision owner needs to specify whether the threshold uses the merchandise total before or after vouchers.
 
-The mock deliberately gives I1 one fabricated quote on its first draft. The critic rejects it, sends feedback through shared state, and I1 repairs it. This is a scripted fault demonstration, not evidence of model self-correction.
+The mock deliberately starts all readers with the same curated table and gives I1 one fabricated quote on its first draft. The critic rejects it and I1 repairs it. Duplicate tables are not counted as extra readings: their authors receive shared candidate suggestions and existing tables, then either supply a different supported table or a reviewed `no_alternative` explanation. Reader IDs depend on completion order. This is a scripted demonstration, not evidence of live model self-correction.
 
-For C01, which explicitly says to test the amount **after subtracting vouchers**, all three mock readings agree. The report says **“No ambiguity found in this search”**, not that the rule is mathematically proven unambiguous.
+For C01, which explicitly says to test the amount **after subtracting vouchers**, the flow retains one distinct table and two reviewed explanations that no additional supported reading exists. The report says no disagreement was found, not that the rule is mathematically proven unambiguous.
 
-See the generated [shipping report](examples/mock-A01/report.md), [JSON](examples/mock-A01/report.json), [trace](examples/mock-A01/trace.jsonl), and [control report](examples/mock-C01/report.md). The reports include executable tables, row-level quotes and explanations, inputs/results for each witness, critic feedback, and search limitations.
+See the current generated [shipping report](examples/coordinated-mock-A01/report.md), [JSON](examples/coordinated-mock-A01/report.json), [trace](examples/coordinated-mock-A01/trace.jsonl), and [control report](examples/coordinated-mock-C01/report.md). Reports include executable tables, row-level quotes, witnesses, candidate claims, duplicate detections, critic feedback, and each reader's outcome. Older `examples/mock-*` artifacts retain the original workflow for comparison.
 
 ## Architecture
 
@@ -75,7 +78,9 @@ flowchart TD
     Ready --> I1[Interpreter 1]
     Ready --> I2[Interpreter 2]
     Ready --> I3[Interpreter 3]
+    Ready --> Scout[Ambiguity scout]
     Ready --> Hunter[Counterexample hunter]
+    Scout -->|quoted hypotheses| State
     I1 -->|reading.draft| State[(Mozaik RuntimeState)]
     I2 -->|reading.draft| State
     I3 -->|reading.draft| State
@@ -84,7 +89,10 @@ flowchart TD
     State -->|targeted revision| I1
     State -->|targeted revision| I2
     State -->|targeted revision| I3
-    Critic -->|reading.accepted| Hunter
+    Critic --> Novelty[Compare with accepted tables]
+    Novelty -->|duplicate: claim candidate and retry| State
+    Novelty -->|distinct: accept| Hunter
+    Critic -->|reviewed no-alternative conclusion| State
     Hunter <-->|candidates + accepted tables + witnesses| State
     Hunter --> Execute[Validate inputs and execute FIRST tables]
     Execute --> Output[Markdown + JSON]
@@ -95,24 +103,32 @@ flowchart TD
     Hunter -. loop events .-> Trace
 ```
 
-**Exactly what runs concurrently.** One `defineRuntime<SharedState>()` holds all participants. A `rule.ready` semantic event triggers three interpreter `runLoop` calls and the hunter's initial loop without awaiting any of them. Each loop has a fresh `ModelContext`. Interpreters receive the same rule and factual input schema, different review lenses, and none of the other interpretations. They are never instructed to manufacture disagreement.
+**Exactly what runs concurrently.** One `defineRuntime<SharedState>()` holds all participants. A `rule.ready` semantic event starts the scout, three interpreter `runLoop` calls, and the hunter's initial loop without awaiting any result. The request guard admits at most four calls concurrently by default; other loops wait for a slot. Each loop has a fresh `ModelContext`. Initial interpreters receive the same rule and factual input schema, different review lenses, and no peer drafts. Scouting does not delay their start.
 
-Each interpreter publishes its draft as soon as it finishes. The critic reacts immediately, so critique can overlap the remaining interpreters and hunter. Several critic loops can also overlap; their contexts are isolated. Rejection updates that interpreter's feedback in shared state and triggers only its revision, up to two revisions. Acceptance updates the shared accepted-table map and wakes the hunter to re-execute available candidates. When readers settle, the hunter runs one targeted search using the accepted tables. There is no fixed sequential chain waiting for all interpreters before critique/search begins.
+Each draft immediately starts a critic loop, overlapping other readers, scouting, or hunting. The critic checks semantic support; the host independently checks exact quote substrings. Unsupported output gets at most two repair requests per reader. Critic-approved tables are compared with the **current** accepted map at completion, so simultaneous identical drafts cannot both be accepted.
 
-**What they share.** `SharedState extends RuntimeState` contains the rule/contract, per-reader drafts, revisions and feedback, accepted tables, candidate inputs, critic decisions, and executed counterexamples. State writes are synchronous in Node's event loop; explicit `SemanticEvent`s notify peers. Model inference happens asynchronously. `runLoop` returns `void`; a Mozaik human observer collects `model.answer` events by the real `loopId` to resolve tasks. The shared request guard reserves concurrency and budget slots before yielding.
+Matching tables trigger `reading.duplicate` and an alternative request. The reader synchronously claims an unclaimed scout candidate in shared state before its next inference, so peers cannot claim the same candidate. If scouting is still running, only duplicate readers wait. The alternative prompt includes the claim, all scout suggestions, existing accepted tables and concrete duplicate feedback. A candidate is a hypothesis, never a requirement to contradict explicit wording. After at most two alternative requests, a reader must contribute a distinct supported reading or give a substantive `no_alternative` reason that the critic reviews; repetition without either outcome is **INCOMPLETE**. With no candidates, the reader still examines the existing readings and can explain legitimate agreement. Up to three distinct readings are retained.
+
+Duplicate detection checks canonical table equality and then output agreement on bounded generated/common inputs. Agreement on probes is not a proof of equivalence: a reader can supply a valid distinguishing input, which is executed before comparison. Acceptance wakes the hunter to re-execute candidates. When readers settle, the hunter performs a targeted search if at least two distinct readings remain. There is no fixed sequential chain waiting for all readers before critique/search begins.
+
+**What they share.** `SharedState extends RuntimeState` contains the rule/contract, quoted scout hypotheses and claim owners, per-reader drafts and feedback, duplicate matches, accepted tables, reviewed no-alternative conclusions, candidate inputs, critic decisions, and executed counterexamples. State writes and candidate claims are synchronous in Node's event loop; explicit `SemanticEvent`s notify peers. Model inference is asynchronous. `runLoop` returns `void`; a Mozaik human observer collects `model.answer` events by the real `loopId` to resolve tasks. The shared request guard reserves concurrency and budget slots before yielding.
 
 For a new text file, a contract-reader loop first proposes the common input/output schemas. Its assumptions are shown in the report. Fixture runs use the supplied schemas directly. Fixture classification, curated readings, expected inputs/outputs, and resolution questions are excluded from live prompts.
 
 The hunter combines model-proposed inputs with deterministic boundary generation from schema bounds, policy numbers, and table constants. It admits only inputs satisfying the shared schema and constraints, deduplicates them, and executes **every accepted table on each common input**. Tables use a bounded JSON expression DSL with FIRST-match semantics; model-generated code is never evaluated. Decimal calculations use 50 digits of precision. Markdown shows up to ten witnesses; JSON retains all found witnesses (search capped at 3,000 candidates).
 
-## Live mode — not yet validated against a real provider
+## Live mode — ready for a rerun after the failed first run
 
 Copy `.env.example` to `.env` locally and set **one** provider's real key. `.env` is ignored by git. The CLI loads it with dotenv.
 
 ```sh
 cp .env.example .env
 # Edit .env: set GEMINI_API_KEY to your own key.
-npm run rulefork -- A01 --live --out out/live-gemini
+npm run build
+npm run rulefork -- A01 --live --out out/live-2-A01
+npm run trace -- out/live-2-A01/trace.jsonl
+# Explicit after-voucher control: should not invent a competing reading.
+npm run rulefork -- C01 --live --out out/live-2-C01
 # A new rule can be any UTF-8 text file, up to 12,000 characters:
 npm run rulefork -- my-rule.txt --live --out out/live-custom
 ```
@@ -133,7 +149,9 @@ RULEFORK_PROVIDER=anthropic RULEFORK_MODEL=claude-haiku-4-5 \
 
 These are registered model names in the installed Mozaik 4.1.0 package, not claims about your provider account's availability. The provider environment names follow the [Mozaik reference](docs/prep/mozaik_reference.md) and native adapters. Unknown model/provider combinations fail before any request. `--mock` / `--live` override `RULEFORK_MODE`; mock is the default.
 
-The live path uses Mozaik's model registry, default inference validation, structured output, and public native endpoint mappers. A small transport adapter uses the official provider SDKs with their automatic retries **disabled**. This makes the shared limiter count every attempt. It also forwards the Gemini output-token cap omitted by Mozaik 4.1.0's mapper. Offline transport tests verify both adapters; **no paid/live inference has been performed**.
+The live path uses Mozaik's model registry, default inference validation, structured output, and public native endpoint mappers. A small transport adapter uses the official provider SDKs with automatic retries **disabled** so the shared limiter counts every attempt. It also forwards the Gemini output-token cap omitted by Mozaik 4.1.0's mapper. Offline transport tests verify both adapters. The recorded first run demonstrates actual Gemini inference with the old coordination, but failed ambiguity detection; Anthropic and the revised coordination remain unverified live.
+
+For the rerun, inspect whether A01 produces grounded before/after-voucher tables and a witness such as `{merchandise_total:5000,voucher:600}`. Check that C01 has no invented alternative and that candidate claims/retries appear in the trace. Do not treat a clean exit or a mock replay as evidence of live recall. Preserve `runs/live-1` as the failed baseline.
 
 ## Limits, budget, and trace
 
@@ -160,18 +178,18 @@ The hard call limit is exact at the SDK-call boundary. The dollar stop is an **e
 Every started analysis writes `trace.jsonl`, including failed initialization. `loop.started` / `loop.finished` records contain run ID, task ID, agent, real Mozaik loop ID, model, start/end timestamps, status, usage, and estimated USD cost. `attempt` records expose retry timing, reservations, and unknown usage; `state` records explain draft/review/revision/search events. `usageComplete=false` marks totals with unknown attempts. Mock cost is zero and token usage is `null`; no synthetic token counts are presented as measurements.
 
 ```sh
-npm run trace -- examples/mock-A01/trace.jsonl
+npm run trace -- examples/coordinated-mock-A01/trace.jsonl
 ```
 
 The script prints a per-task Markdown table and pairwise loop overlaps. Loop overlap includes queue waits; `attempt` timestamps and the peak request count distinguish admitted concurrent requests. Mock timing includes deliberate simulated inference delays.
 
 ## Tests and honest limitations
 
-`npm test` runs with both TCP connections and real `fetch` disabled. It covers all supplied expected outputs, every fixture through the concurrent workflow, all three controls, quote rejection/repair (even with a faulty critic), prompt isolation, concurrency/RPM limits, atomic budget reservations, bounded retries, malformed results, timeouts, contract discovery, CLI files/artifacts, and both provider wire formats with stub responses. `npm run build` performs strict TypeScript checking, including library types.
+`npm test` runs with both TCP connections and real `fetch` disabled. It covers all supplied expected outputs, every fixture through the concurrent workflow, all three controls, quote rejection/repair (even with a faulty critic), initial prompt isolation, shared alternatives, slow-scout coordination, unique claims, replay of live-1's identical tables, bounded persistent convergence, invented control readings with authentic quotes, concurrency/RPM limits, budget reservations, retries, malformed results, timeouts, discovery, CLI artifacts, and both provider wire formats with stub responses. `npm run build` performs strict TypeScript checking, including library types.
 
-The mock inference runner follows the official [custom-inference-runner example](https://github.com/jigjoy-ai/mozaik-examples/blob/8e063bdf198de830567721a12bb1581c95a5ae78/custom-inference-runner/src/runner.ts): it returns `ModelMessageItem` answers and terminal `inference.output` stream events. It replays **curated fixture tables and seed inputs**. The Mozaik loops, shared-state coordination, quote validation, input generation/validation, table execution, limiter, reports, and trace are real. Mock fixture success does not measure independent interpretation quality or live ambiguity recall.
+The mock inference runner follows the official [custom-inference-runner example](https://github.com/jigjoy-ai/mozaik-examples/blob/8e063bdf198de830567721a12bb1581c95a5ae78/custom-inference-runner/src/runner.ts): it returns `ModelMessageItem` answers and terminal `inference.output` stream events. It replays **curated fixture tables, scout suggestions and seed inputs**. Its critic uses fixture tables as an oracle for semantic rejection and no-alternative checks; that is not a language model quality test. The live-convergence test reuses the three real recorded tables as initial answers, then scripts the alternatives; it does not replay an observed successful live repair. Mozaik loops, shared-state coordination, quote checks, input generation/validation, execution, limiter, reports, and tracing are real.
 
-Exact quotes prove that text exists, not that it entails an interpretation. A live model critic can miss a semantic error. Three readers using one model can share the same mistake, and finite input search can miss differences. New-rule schema discovery can itself make consequential assumptions. Arbitrary programs, external lookups, local time zones, full legal interpretation, and unlimited numeric precision are outside this MVP. Rules and evidence remain in local artifacts and are sent to the chosen provider only in live mode; Mozaik Cloud telemetry is explicitly disabled.
+Exact quotes prove that text exists, not that it entails an interpretation. A live model critic can miss a semantic error or prematurely accept a no-alternative explanation. Scout suggestions may anchor readers, and a single model may still miss all alternatives. Finite probes can miss differences; deduplication and bounded retries do not prove semantic equivalence or exhaustive exploration. New-rule schema discovery can itself make consequential assumptions. Arbitrary programs, external lookups, local time zones, full legal interpretation, and unlimited numeric precision are outside this MVP. Rules and evidence remain in local artifacts and are sent to the chosen provider only in live mode; Mozaik Cloud telemetry is explicitly disabled.
 
 ## Scope of work
 

@@ -1,0 +1,399 @@
+{
+  "runId": "0088ffe1-ee1d-4853-a908-9b08bbc86753",
+  "mode": "mock",
+  "status": "agreement_on_tested_inputs",
+  "rule": {
+    "id": "C01",
+    "domain": "Shipping",
+    "policy_text": "Use the merchandise total after subtracting vouchers to decide shipping. If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits. Ignore shipping itself when testing the threshold.",
+    "input_schema": {
+      "additional_fields": false,
+      "fields": {
+        "merchandise_total": {
+          "type": "integer",
+          "description": "Merchandise value before vouchers, in credits.",
+          "minimum": 0
+        },
+        "voucher": {
+          "type": "integer",
+          "description": "Voucher reduction, in credits.",
+          "minimum": 0
+        }
+      },
+      "constraints": [
+        {
+          "op": "le",
+          "args": [
+            {
+              "field": "voucher"
+            },
+            {
+              "field": "merchandise_total"
+            }
+          ]
+        }
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "fields": {
+        "shipping": {
+          "type": "number",
+          "description": "Shipping charge in credits."
+        }
+      }
+    }
+  },
+  "schemaAssumptions": [],
+  "readings": [
+    {
+      "id": "I2",
+      "name": "Explicit post-voucher rule",
+      "interpretation": "Apply the stated inclusive threshold after vouchers.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "sub",
+                  "args": [
+                    {
+                      "field": "merchandise_total"
+                    },
+                    {
+                      "field": "voucher"
+                    }
+                  ]
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Use the merchandise total after subtracting vouchers to decide shipping. If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits. Ignore shipping itself when testing the threshold.",
+          "explanation": "Apply the stated inclusive threshold after vouchers."
+        },
+        {
+          "row": 1,
+          "quote": "Use the merchandise total after subtracting vouchers to decide shipping. If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits. Ignore shipping itself when testing the threshold.",
+          "explanation": "Apply the stated inclusive threshold after vouchers."
+        }
+      ]
+    }
+  ],
+  "checkedInputs": 155,
+  "candidateInputs": 155,
+  "rejectedInputs": 0,
+  "witnesses": [],
+  "critiques": [
+    {
+      "reader": 0,
+      "revision": 0,
+      "supported": false,
+      "reasons": [
+        "Row 0: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 1: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 0: quote is not an exact substring: \"[deliberately unsupported mock quote]\"",
+        "Row 1: quote is not an exact substring: \"[deliberately unsupported mock quote]\""
+      ]
+    },
+    {
+      "reader": 1,
+      "revision": 0,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 2,
+      "revision": 0,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 0,
+      "revision": 1,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 2,
+      "revision": 1,
+      "supported": true,
+      "reasons": []
+    },
+    {
+      "reader": 0,
+      "revision": 2,
+      "supported": true,
+      "reasons": []
+    }
+  ],
+  "errors": [],
+  "tasks": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "contextId": "8830b5fb-14c4-4cf7-91ea-cc0dd8b90dd4",
+      "loopId": "2c283a9f-aca9-4ec1-b22e-80d915729b0f",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.437Z",
+      "endedAt": "2026-10-30T10:18:11.456Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/2",
+      "agent": "Interpreter-1",
+      "contextId": "f3628763-1525-4d4e-aa4f-d1b27e02927b",
+      "loopId": "c6b00d9f-202f-475b-9b70-b85043c0b4d6",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.437Z",
+      "endedAt": "2026-10-30T10:18:11.465Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "contextId": "540650cd-a26f-4ff2-abdb-90bdeed3d9fc",
+      "loopId": "2ed8eb21-1d73-4c05-ad54-0816222f53b7",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.437Z",
+      "endedAt": "2026-10-30T10:18:11.476Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "contextId": "6590b228-f6ec-4c41-966a-b99c94deafee",
+      "loopId": "5f7b5f3e-09bc-419d-be21-fe82a464da95",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.437Z",
+      "endedAt": "2026-10-30T10:18:11.484Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "contextId": "498e6821-f750-47d2-bc47-d51a8a06c635",
+      "loopId": "dff07368-5097-4d44-b13a-5e24c1da7ce2",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.438Z",
+      "endedAt": "2026-10-30T10:18:11.477Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "contextId": "5c50b001-8820-45b3-84d9-c91b6359389e",
+      "loopId": "a1862c61-22d5-46fa-8b2e-7839b8e314be",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.465Z",
+      "endedAt": "2026-10-30T10:18:11.481Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/7",
+      "agent": "Evidence-critic",
+      "contextId": "31f0264f-6d93-44d4-8fa7-04138f3cf65d",
+      "loopId": "fcbdfbf2-d8b3-4939-8307-7077b84d3acf",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.476Z",
+      "endedAt": "2026-10-30T10:18:11.493Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/8",
+      "agent": "Interpreter-1",
+      "contextId": "c59c9bb8-6d27-4ceb-b449-663596ed248d",
+      "loopId": "77b0ebb7-3df5-4cc5-84d5-9b9e9b864cb8",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.481Z",
+      "endedAt": "2026-10-30T10:18:11.508Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/9",
+      "agent": "Evidence-critic",
+      "contextId": "5797e511-e34b-4d0f-bf30-17037aec6d05",
+      "loopId": "4691a1ae-b45f-4bf2-a89a-1e1694e0b498",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.484Z",
+      "endedAt": "2026-10-30T10:18:11.501Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/10",
+      "agent": "Interpreter-3",
+      "contextId": "17445824-74c1-498b-b61a-a3a48d545512",
+      "loopId": "1cf6109f-bb2e-4af3-a272-b2945218e48f",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.501Z",
+      "endedAt": "2026-10-30T10:18:11.549Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/11",
+      "agent": "Evidence-critic",
+      "contextId": "bf3bd26c-9325-4b35-b1d2-de5c8dbbf71d",
+      "loopId": "e3cddb9b-418e-4eeb-b68d-f2f4df37b1e2",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.508Z",
+      "endedAt": "2026-10-30T10:18:11.525Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/12",
+      "agent": "Interpreter-1",
+      "contextId": "4b3c6d9f-8c09-4317-8740-d142a625ed2d",
+      "loopId": "90eb4a01-1793-4212-b9ce-6b295df40820",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.525Z",
+      "endedAt": "2026-10-30T10:18:11.552Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/13",
+      "agent": "Evidence-critic",
+      "contextId": "4972f61b-3721-441b-b676-a1a32791931a",
+      "loopId": "f77b0f13-1f88-4fa8-a3a8-e4d6f9c0a847",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.549Z",
+      "endedAt": "2026-10-30T10:18:11.568Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/14",
+      "agent": "Evidence-critic",
+      "contextId": "19eed5b0-28e2-4319-9664-6a73b803faa8",
+      "loopId": "99dbdaa6-d8f2-449b-9fe9-fae821eb899f",
+      "model": "rulefork-fixture-mock",
+      "startedAt": "2026-10-30T10:18:11.552Z",
+      "endedAt": "2026-10-30T10:18:11.569Z",
+      "status": "completed",
+      "usage": null,
+      "usageComplete": false,
+      "estimatedCostUsd": 0,
+      "attempts": 1
+    }
+  ],
+  "peakConcurrentRequests": 4,
+  "estimatedSpentOrReservedUsd": 0,
+  "limits": {
+    "concurrent": 4,
+    "rpm": 60,
+    "maxCalls": 30,
+    "retries": 1,
+    "budgetUsd": 1,
+    "inputUsdPerMillion": 1,
+    "outputUsdPerMillion": 5,
+    "reserveUsd": 0.05,
+    "deadlineMs": 180000,
+    "requestTimeoutMs": 30000,
+    "maxOutputTokens": 4096
+  },
+  "tracePath": "examples/coordinated-mock-C01/trace.jsonl",
+  "coordination": {
+    "candidates": [],
+    "duplicates": [
+      {
+        "reader": 2,
+        "revision": 0,
+        "matches": "I2",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 0,
+        "revision": 1,
+        "matches": "I2",
+        "basis": "identical decision table"
+      }
+    ],
+    "readers": [
+      {
+        "reader": 0,
+        "status": "no_alternative",
+        "reason": "MOCK: all curated fixture readings are represented; the fixture supplies no additional supported choice.",
+        "alternativeAttempts": 1
+      },
+      {
+        "reader": 1,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 0
+      },
+      {
+        "reader": 2,
+        "status": "no_alternative",
+        "reason": "MOCK: all curated fixture readings are represented; the fixture supplies no additional supported choice.",
+        "alternativeAttempts": 1
+      }
+    ]
+  }
+}

@@ -7,10 +7,14 @@ export function markdown(report: Report): string {
     `Run: \`${report.runId}\` · Rule: ${cell(report.rule.id)}`, '',
     `> ${cell(report.rule.policy_text)}`, '',
     report.status === 'disagreement' ? `**Disagreement found** on ${report.witnesses.length} of ${report.checkedInputs} tested inputs.` :
-      report.status === 'agreement_on_tested_inputs' ? `**All ${report.readings.length} accepted readings agree on ${report.checkedInputs} tested inputs.** No ambiguity found in this search. This is not a proof of equivalence.` :
+      report.status === 'agreement_on_tested_inputs' ? `**No disagreement found on ${report.checkedInputs} tested inputs; ${report.readings.length} distinct reading(s) retained.** ${report.coordination.readers.filter(r => r.status === 'no_alternative').length} reader(s) reported no additional supported reading after review. This is not a proof of unambiguity or equivalence.` :
       '**INCOMPLETE — do not conclude agreement or treat any witnesses as fully reviewed.**', '',
-    `Accepted readings: ${report.readings.length}/3 · Peak concurrent requests: ${report.peakConcurrentRequests} · Estimated spent/reserved: $${report.estimatedSpentOrReservedUsd.toFixed(6)}`, '',
+    `Distinct accepted readings: ${report.readings.length} · Peak concurrent requests: ${report.peakConcurrentRequests} · Estimated spent/reserved: $${report.estimatedSpentOrReservedUsd.toFixed(6)}`, '',
   ];
+  lines.push('## Shared exploration', '', `${report.coordination.candidates.length} scout hypotheses; ${report.coordination.duplicates.length} matching drafts triggered alternative search. Hypotheses are not accepted interpretations.`, '');
+  for (const c of report.coordination.candidates) lines.push(`- ${c.id} (${c.claimedBy === undefined ? 'unclaimed' : `claimed by I${c.claimedBy + 1}`}): ${cell(c.reading)} — quote: ${cell(c.quote)}`);
+  for (const r of report.coordination.readers) lines.push(`- I${r.reader + 1}: ${r.status}; ${r.alternativeAttempts} alternative request(s). ${cell(r.reason)}`);
+  lines.push('');
   if (report.schemaAssumptions.length) lines.push('## Shared contract assumptions', '', ...report.schemaAssumptions.map(s => `- ${cell(s)}`), '');
   lines.push('## Readings and evidence', '');
   for (const r of report.readings) {

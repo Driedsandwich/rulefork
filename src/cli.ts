@@ -8,7 +8,7 @@ import { defaultLimits, type Limits } from './runner.js';
 
 export async function main(args = process.argv.slice(2)): Promise<number> {
   if (args.includes('--help') || args.length === 0) {
-    console.log(`RuleFork Evidence — independent interpretations, executable counterexamples.
+    console.log(`RuleFork Evidence — coordinated interpretations, executable counterexamples.
 Usage: rulefork <rule.txt or fixture id> [--mock | --live] [--out directory]
        rulefork --list
 Default mode: mock (fixtures only). Live mode requires provider credentials.
@@ -60,7 +60,7 @@ See .env.example for concurrency, RPM, retry, timeout, and budget settings.`);
     mode, out, provider, model: process.env.RULEFORK_MODEL || undefined, limits,
   });
   console.log(`${mode.toUpperCase()} — ${report.status}: ${report.witnesses.length} disagreements / ${report.checkedInputs} tested inputs`);
-  console.log(`Readings: ${report.readings.length}/3; peak concurrent requests: ${report.peakConcurrentRequests}`);
+  console.log(`Distinct readings: ${report.readings.length}; peak concurrent requests: ${report.peakConcurrentRequests}`);
   console.log(`Report: ${resolve(out, 'report.md')}\nJSON: ${resolve(out, 'report.json')}\nTrace: ${report.tracePath}`);
   if (report.errors.length) console.error(report.errors.join('\n'));
   return report.status === 'incomplete' ? 2 : 0;
