@@ -1,0 +1,2067 @@
+{
+  "runId": "ab320f14-5bb8-45dc-96f6-00449fc02e79",
+  "mode": "live",
+  "status": "disagreement",
+  "rule": {
+    "id": "A01",
+    "domain": "Shipping",
+    "policy_text": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+    "input_schema": {
+      "additional_fields": false,
+      "fields": {
+        "merchandise_total": {
+          "type": "integer",
+          "description": "Merchandise value before vouchers, in credits.",
+          "minimum": 0
+        },
+        "voucher": {
+          "type": "integer",
+          "description": "Voucher reduction, in credits.",
+          "minimum": 0
+        }
+      },
+      "constraints": [
+        {
+          "op": "le",
+          "args": [
+            {
+              "field": "voucher"
+            },
+            {
+              "field": "merchandise_total"
+            }
+          ]
+        }
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "fields": {
+        "shipping": {
+          "type": "number",
+          "description": "Shipping charge in credits."
+        }
+      }
+    }
+  },
+  "schemaAssumptions": [],
+  "readings": [
+    {
+      "id": "I1",
+      "name": "Threshold on post-voucher amount payable",
+      "interpretation": "Shipping is 0 when merchandise_total minus voucher (the amount payable for merchandise after vouchers) is at least 5000. Otherwise shipping is 600. Unresolved assumption: the text does not say that the threshold uses the post-voucher amount. This reading treats the order amount as the amount payable after the voucher, because the last sentence says vouchers reduce that amount. For merchandise_total 5000 and voucher 1000, this reading gives 600 while the pre-voucher reading gives 0.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "sub",
+                  "args": [
+                    {
+                      "field": "merchandise_total"
+                    },
+                    {
+                      "field": "voucher"
+                    }
+                  ]
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more.",
+          "explanation": "Free shipping when the order amount is at least 5000. Assumption, not stated in the text: the order amount is the post-voucher amount payable, merchandise_total minus voucher."
+        },
+        {
+          "row": 0,
+          "quote": "Vouchers reduce the amount payable for merchandise.",
+          "explanation": "This sentence supports measuring the order by the reduced amount payable. The text leaves open whether the threshold uses that amount."
+        },
+        {
+          "row": 1,
+          "quote": "Otherwise, shipping costs 600 credits.",
+          "explanation": "The fallback row charges 600 credits when the threshold is not met."
+        }
+      ]
+    },
+    {
+      "id": "I2",
+      "name": "Threshold on pre-voucher merchandise total",
+      "interpretation": "Shipping is 0 when merchandise_total (the order value before vouchers) is at least 5000. Otherwise shipping is 600. Unresolved assumption: the text does not say whether the threshold uses the pre-voucher or post-voucher amount. This reading treats the order size as the pre-voucher merchandise total, so vouchers do not affect shipping.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "field": "merchandise_total"
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more.",
+          "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+        },
+        {
+          "row": 1,
+          "quote": "Otherwise, shipping costs 600 credits.",
+          "explanation": "The fallback row charges 600 credits for every order below the threshold."
+        }
+      ]
+    }
+  ],
+  "checkedInputs": 164,
+  "candidateInputs": 164,
+  "rejectedInputs": 0,
+  "witnesses": [
+    {
+      "input": {
+        "merchandise_total": 10000,
+        "voucher": 10000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 10000,
+        "voucher": 5001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 1
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 2
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 3
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 10
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 9
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 11
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 100
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 99
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 101
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 5000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 4999
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 600
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 599
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 601
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 2
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 3
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 10
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 9
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 11
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 100
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 99
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 101
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 5000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 4999
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 5001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 600
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 599
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5001,
+        "voucher": 601
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5000,
+        "voucher": 1000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 6000,
+        "voucher": 1001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 20000,
+        "voucher": 20000
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 5600,
+        "voucher": 601
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "input": {
+        "merchandise_total": 100000,
+        "voucher": 95001
+      },
+      "results": [
+        {
+          "readingId": "I2",
+          "name": "Threshold on pre-voucher merchandise total",
+          "row": 0,
+          "output": {
+            "shipping": 0
+          },
+          "evidence": [
+            {
+              "row": 0,
+              "quote": "Shipping is free on orders of 5,000 credits or more.",
+              "explanation": "Free shipping when the order value, taken here as merchandise_total before vouchers, is at least 5000. This is an assumption, because the text does not say which basis the threshold uses."
+            }
+          ]
+        },
+        {
+          "readingId": "I1",
+          "name": "Threshold on post-voucher amount payable",
+          "row": 1,
+          "output": {
+            "shipping": 600
+          },
+          "evidence": [
+            {
+              "row": 1,
+              "quote": "Otherwise, shipping costs 600 credits.",
+              "explanation": "The fallback row charges 600 credits when the threshold is not met."
+            }
+          ]
+        }
+      ],
+      "wording": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    }
+  ],
+  "critiques": [
+    {
+      "reader": 1,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "Both evidence quotes are exact substrings of the policy text and match the rows they support: free shipping at 5,000 or more, and 600 otherwise.",
+        "The decision table follows the interpretation. It tests merchandise_total >= 5000 for 0 and falls back to 600 through a literal-true row.",
+        "The pre-voucher versus post-voucher basis for the threshold is not resolved by the text. The draft says so in both the interpretation and the row 0 explanation, and does not claim the text settles it.",
+        "No fabricated clauses or exceptions appear. The voucher field is simply not used, which is consistent with the stated assumption."
+      ]
+    },
+    {
+      "reader": 0,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "Both evidence quotes are exact substrings of the policy text and support their rows: the free-shipping threshold for row 0 and the 600-credit fallback for row 1.",
+        "The policy does not say whether the 5,000-credit order value is measured before or after vouchers. The draft states this as an explicit assumption rather than claiming the text resolves it.",
+        "The decision table matches that reading, using only the allowed operators and ending in a literal-true fallback. It gives 0 shipping when merchandise_total is at least 5000 and 600 otherwise.",
+        "The draft adds no invented clauses, exceptions, or fees, and it does not contradict the policy. Using only merchandise_total is consistent with the schema, since the voucher constraint only bounds the voucher."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "Both evidence quotes are exact substrings of the policy text and match their rows: the threshold sentence for row 0 and the \"Otherwise\" sentence for the fallback row 1.",
+        "The policy does not say whether \"orders of 5,000 credits\" is measured before or after vouchers. The draft states its choice of pre-voucher merchandise_total as an explicit assumption and does not claim the text resolves it.",
+        "The decision table matches the stated reading: merchandise_total >= 5000 gives 0, otherwise 600, with a literal-true fallback. The voucher field is correctly ignored under this reading.",
+        "The worked example (5000 merchandise with a 1000 voucher gives 0 here but 600 under a post-voucher threshold) is accurate and shows how the other reading differs.",
+        "No fabricated clauses, invented exceptions, or omitted conditions are present."
+      ]
+    },
+    {
+      "reader": 0,
+      "revision": 1,
+      "supported": true,
+      "reasons": [
+        "The decision table is consistent with the interpretation: shipping is 0 when merchandise_total minus voucher is at least 5000, and 600 otherwise.",
+        "Every evidence quote is an exact substring of the policy text. The quotes are \"Shipping is free on orders of 5,000 credits or more.\", \"Vouchers reduce the amount payable for merchandise.\", and \"Otherwise, shipping costs 600 credits.\"",
+        "The draft does not claim the text resolves the pre-voucher versus post-voucher question. It states that the threshold basis is an unresolved assumption, which the review instructions allow for an ambiguous but plausible choice.",
+        "The draft correctly notes that the ambiguity matters. For merchandise_total 5000 and voucher 1000, its reading gives 600 while the pre-voucher reading gives 0.",
+        "The draft invents no exceptions or extra clauses, and it omits no explicit condition. The fallback row of 600 matches \"Otherwise\"."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 1,
+      "supported": true,
+      "reasons": [
+        "Every evidence quote is an exact substring of the policy text.",
+        "The decision table is consistent with the interpretation: free shipping when merchandise_total minus voucher is at least 5000, otherwise 600. Input constraints guarantee voucher <= merchandise_total, so the subtraction is never negative.",
+        "The draft explicitly labels the post-voucher basis as an unresolved assumption. It acknowledges that the text does not say the net amount is the threshold basis, so it does not claim the text resolves the choice.",
+        "The quotes support the conditions they are attached to: the threshold sentence supports the 5000 test, the voucher sentence supports computing the net amount payable, and the otherwise sentence supports the 600 fallback.",
+        "The reading is materially different from existing reading I2, which tests the pre-voucher total."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 2,
+      "supported": true,
+      "reasons": [
+        "The noAlternative account is sound. The policy gives only two plausible bases for the 5,000 threshold, pre-voucher merchandise_total and post-voucher merchandise_total minus voucher. These are covered by existing readings I2 and I1.",
+        "S1 and S3 both reduce to I2's table (0 if merchandise_total >= 5000, else 600). S2 and S4 both reduce to I1's table (0 if merchandise_total - voucher >= 5000, else 600). No candidate yields a materially new table.",
+        "No plausible uncovered alternative remains. The policy gives no voucher-dependent shipping amount, no second threshold, and no other fee. A mixed or partial-voucher reading would need text that is absent, and the conventions bar importing unstated rules.",
+        "Both existing readings explicitly flag the threshold basis as an unresolved assumption and do not claim the text resolves it, which is consistent with the conventions."
+      ]
+    }
+  ],
+  "errors": [],
+  "tasks": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "contextId": "792b95ea-cec4-47af-b599-1ff20ce2b546",
+      "loopId": "a926d94d-8545-45fa-8815-ab74d18e951c",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:35.042Z",
+      "endedAt": "2026-10-30T10:51:42.054Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2139,
+        "outputTokens": 507,
+        "totalTokens": 2646
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004674,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/2",
+      "agent": "Interpreter-1",
+      "contextId": "d899b65a-478f-4444-8d03-403723f47345",
+      "loopId": "dd5ec43b-2688-4992-b089-2c0896044a1a",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:35.043Z",
+      "endedAt": "2026-10-30T10:51:42.600Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2691,
+        "outputTokens": 483,
+        "totalTokens": 3174
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005106,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "contextId": "ea60a32c-b7ee-4347-8f0c-e30baf9606b4",
+      "loopId": "f6bbf75c-c61b-433e-92da-43f36e871610",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:35.043Z",
+      "endedAt": "2026-10-30T10:51:44.274Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2697,
+        "outputTokens": 938,
+        "totalTokens": 3635
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.007387,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "contextId": "81d9de0b-4918-4758-95d5-17755c3e9e4c",
+      "loopId": "56c46d45-f5fb-4f31-b54d-55e59bbf8a37",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:35.043Z",
+      "endedAt": "2026-10-30T10:51:45.986Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2701,
+        "outputTokens": 878,
+        "totalTokens": 3579
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.007091,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "contextId": "708238b3-64b7-44e6-820a-399751993134",
+      "loopId": "853f24bd-8363-436d-a4ab-ff7199eceeda",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:35.045Z",
+      "endedAt": "2026-10-30T10:51:48.501Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1950,
+        "outputTokens": 687,
+        "totalTokens": 2637
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005385,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "contextId": "64203347-ab6c-4573-bb84-6f26d11773ea",
+      "loopId": "b792e734-ca0c-4aba-9056-5bc9f06ceffa",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:42.601Z",
+      "endedAt": "2026-10-30T10:51:49.023Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3124,
+        "outputTokens": 505,
+        "totalTokens": 3629
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005649,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/7",
+      "agent": "Evidence-critic",
+      "contextId": "0e973915-1b53-4f59-ba61-2987deaa086f",
+      "loopId": "33082eba-e71b-43fd-9e3e-5fe42ba10eaf",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:44.274Z",
+      "endedAt": "2026-10-30T10:51:48.213Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3090,
+        "outputTokens": 381,
+        "totalTokens": 3471
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004995,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/8",
+      "agent": "Evidence-critic",
+      "contextId": "d97a8550-86fa-4d98-84dc-7501aeabe4ff",
+      "loopId": "99e2d399-c5a5-40b0-b5b3-388f6a4efa68",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:45.987Z",
+      "endedAt": "2026-10-30T10:51:51.374Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3130,
+        "outputTokens": 559,
+        "totalTokens": 3689
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005925,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/9",
+      "agent": "Interpreter-1",
+      "contextId": "9973c440-3cfd-4c01-9876-09a5837b6493",
+      "loopId": "7e4ca5d9-ad16-4c27-95d6-f13f5880b389",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:49.024Z",
+      "endedAt": "2026-10-30T10:51:54.649Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3825,
+        "outputTokens": 740,
+        "totalTokens": 4565
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.007525,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/10",
+      "agent": "Interpreter-3",
+      "contextId": "1a49bfea-ee66-4119-a508-0f5f6f3bac43",
+      "loopId": "6d7aebc3-0322-4e85-afd1-1fe3d98d1c3b",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:51.375Z",
+      "endedAt": "2026-10-30T10:51:56.449Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3864,
+        "outputTokens": 716,
+        "totalTokens": 4580
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.007444,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/11",
+      "agent": "Evidence-critic",
+      "contextId": "b2bd56a0-e6df-408e-aa77-934ae7765b99",
+      "loopId": "283fbd56-3122-4f6d-8e70-b9853d65d7f9",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:54.650Z",
+      "endedAt": "2026-10-30T10:51:58.278Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3651,
+        "outputTokens": 342,
+        "totalTokens": 3993
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005361,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/12",
+      "agent": "Evidence-critic",
+      "contextId": "aa73f08d-6cf8-4951-9c32-b5e1910e1d1b",
+      "loopId": "06fcb74d-7d70-4da7-b117-84033ec80d1a",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:51:56.453Z",
+      "endedAt": "2026-10-30T10:52:03.104Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3648,
+        "outputTokens": 278,
+        "totalTokens": 3926
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005038,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/13",
+      "agent": "Interpreter-3",
+      "contextId": "b82f1cc2-e411-4155-91ca-e4c21d1d50b0",
+      "loopId": "fe029971-44c6-4ad7-887a-33fe15bced9c",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:52:03.117Z",
+      "endedAt": "2026-10-30T10:52:08.396Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 4416,
+        "outputTokens": 543,
+        "totalTokens": 4959
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.007131,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/14",
+      "agent": "Evidence-critic",
+      "contextId": "739f4079-aaf4-4942-af4b-3fd49b34848c",
+      "loopId": "e40ab3d0-fe1e-4c81-bdbc-548fb0998cb3",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:52:08.396Z",
+      "endedAt": "2026-10-30T10:52:12.801Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3917,
+        "outputTokens": 319,
+        "totalTokens": 4236
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005512,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/15",
+      "agent": "Counterexample-hunter",
+      "contextId": "e39cc2c2-6d73-42f3-ac41-332635df544b",
+      "loopId": "e75b6ef1-d4df-45a5-8a50-e6c586892877",
+      "model": "claude-sonnet-5-5",
+      "startedAt": "2026-10-30T10:52:12.803Z",
+      "endedAt": "2026-10-30T10:52:18.393Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2893,
+        "outputTokens": 771,
+        "totalTokens": 3664
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.006748,
+      "attempts": 1
+    }
+  ],
+  "peakConcurrentRequests": 4,
+  "estimatedSpentOrReservedUsd": 0.09097100000000002,
+  "limits": {
+    "concurrent": 4,
+    "rpm": 60,
+    "maxCalls": 30,
+    "retries": 3,
+    "budgetUsd": 1,
+    "inputUsdPerMillion": 1,
+    "outputUsdPerMillion": 5,
+    "reserveUsd": 0.05,
+    "deadlineMs": 180000,
+    "requestTimeoutMs": 30000,
+    "maxOutputTokens": 4096,
+    "retryBaseMs": 1000,
+    "retryMaxDelayMs": 15000,
+    "retryMaxWaitMs": 60000
+  },
+  "tracePath": "<repo-root>/rulefork/out/live-5-A01-sonnet/trace.jsonl",
+  "coordination": {
+    "candidates": [
+      {
+        "id": "S1",
+        "quote": "Shipping is free on orders of 5,000 credits or more.",
+        "reading": "The 5,000-credit threshold is tested against merchandise_total before vouchers are applied.",
+        "rationale": "The text says \"orders\" without saying whether the order value is measured before or after vouchers. Both inputs are supplied, so either basis fits.",
+        "claimedBy": 0
+      },
+      {
+        "id": "S2",
+        "quote": "Shipping is free on orders of 5,000 credits or more.",
+        "reading": "The threshold is tested against the amount payable after vouchers (merchandise_total minus voucher).",
+        "rationale": "The last sentence says vouchers reduce the amount payable for merchandise. That could make the post-voucher amount the order value, so a voucher could push an order under 5,000 and trigger the 600 fee.",
+        "claimedBy": 2
+      },
+      {
+        "id": "S3",
+        "quote": "Vouchers reduce the amount payable for merchandise.",
+        "reading": "Vouchers lower only the merchandise amount payable. They do not change the order size used for the free-shipping test, and shipping is unaffected.",
+        "rationale": "The sentence limits vouchers to the merchandise amount. It does not say whether that reduced amount is also the \"order\" amount used in the shipping threshold.",
+        "claimedBy": 2
+      },
+      {
+        "id": "S4",
+        "quote": "Vouchers reduce the amount payable for merchandise.",
+        "reading": "The voucher reduction counts toward the order amount for the threshold, so the qualifying amount is merchandise_total minus voucher.",
+        "rationale": "The policy never says whether the voucher is applied before the threshold test. A reduced amount payable might be the net order amount."
+      }
+    ],
+    "duplicates": [
+      {
+        "reader": 0,
+        "revision": 0,
+        "matches": "I2",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 2,
+        "revision": 0,
+        "matches": "I2",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 2,
+        "revision": 1,
+        "matches": "I1",
+        "basis": "identical decision table"
+      }
+    ],
+    "readers": [
+      {
+        "reader": 0,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 1
+      },
+      {
+        "reader": 1,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 0
+      },
+      {
+        "reader": 2,
+        "status": "no_alternative",
+        "reason": "The claimed candidate S3 says vouchers do not change the order size used for the free-shipping test and do not affect shipping. That produces the same table as existing reading I2: shipping is 0 if merchandise_total >= 5000, otherwise 600. No input separates them, so S3 adds nothing new. The other candidates also duplicate existing readings. S1 is the same as I2. S2 and S4 both test merchandise_total minus voucher against 5000, which is the same as I1. The text offers only two bases for the threshold, pre-voucher and post-voucher. Both are already covered. The output is only the shipping charge, and the policy gives no voucher-dependent shipping amount or other threshold. A further reading, such as a mixed rule or a different fee, would need policy text that is not there.",
+        "alternativeAttempts": 2
+      }
+    ]
+  },
+  "completeness": "complete",
+  "comparison": "disagreement",
+  "missingWork": [],
+  "providerFailures": [],
+  "models": {
+    "interpreter": "claude-sonnet-5-5",
+    "scout": "claude-sonnet-5-5",
+    "critic": "claude-sonnet-5-5",
+    "hunter": "claude-sonnet-5-5",
+    "discovery": "claude-sonnet-5-5"
+  }
+}

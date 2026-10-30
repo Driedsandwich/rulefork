@@ -8,7 +8,8 @@ export function markdown(report: Report): string {
     `> ${cell(report.rule.policy_text)}`, '',
     report.status === 'disagreement' ? `**Disagreement found** on ${report.witnesses.length} of ${report.checkedInputs} tested inputs.` :
       report.status === 'agreement_on_tested_inputs' ? `**No disagreement found on ${report.checkedInputs} tested inputs; ${report.readings.length} distinct reading(s) retained.** ${report.coordination.readers.filter(r => r.status === 'no_alternative').length} reader(s) reported no additional supported reading after review. This is not a proof of unambiguity or equivalence.` :
-      '**INCOMPLETE — do not conclude agreement or treat any witnesses as fully reviewed.**', '',
+      report.completeness === 'partial' ? '**PARTIAL RESULTS — exploration is incomplete. Accepted readings passed evidence review; any witnesses compare those readings only. Missing work prevents an agreement conclusion.**' :
+      '**INCOMPLETE — no accepted readings available. Do not conclude agreement.**', '',
     `Distinct accepted readings: ${report.readings.length} · Peak concurrent requests: ${report.peakConcurrentRequests} · Estimated spent/reserved: $${report.estimatedSpentOrReservedUsd.toFixed(6)}`, '',
   ];
   lines.push('## Shared exploration', '', `${report.coordination.candidates.length} scout hypotheses; ${report.coordination.duplicates.length} matching drafts triggered alternative search. Hypotheses are not accepted interpretations.`, '');
@@ -36,6 +37,13 @@ export function markdown(report: Report): string {
   lines.push('## Critic and execution', '', `The critic reviewed ${report.critiques.length} drafts; ${report.critiques.filter(c => !c.supported).length} were sent back. ${report.rejectedInputs} proposed inputs were invalid and excluded.`, '');
   report.critiques.filter(c => !c.supported).forEach(c => lines.push(`- I${c.reader + 1}, revision ${c.revision}: ${c.reasons.map(cell).join('; ')}`));
   if (report.errors.length) lines.push('', '**Errors:**', '', ...report.errors.map(e => `- ${cell(e)}`));
+  if (report.missingWork.length) lines.push('', '## Missing work', '', ...report.missingWork.map(e => `- ${cell(e)}`));
+  if (report.providerFailures.length) {
+    lines.push('', '## Failed provider calls (including recovered attempts)', '',
+      'Only sanitized diagnostic excerpts are retained. Unknown HTTP status or body is stated explicitly.', '',
+      '| Task / model | Attempt | HTTP status | Sanitized error body | Retry |', '| --- | --- | --- | --- | --- |');
+    for (const f of report.providerFailures) lines.push(`| ${cell(f.taskId)} / ${cell(f.model)} | ${f.attempt} | ${f.providerStatus ?? 'unknown'} | ${cell(f.errorBody)} | ${f.retryDelayMs === undefined ? cell(f.retryStoppedReason ?? 'stopped') : `${f.retryDelayMs} ms; Retry-After: ${f.retryAfterMs ?? 'absent'} ms`} |`);
+  }
   lines.push('', '## Limits', '', 'Quotes are checked as exact substrings. Quote presence does not prove semantic entailment. Search is finite, interpretations may be correlated, and the shared input contract bounds what can be found. Decimal arithmetic uses 50 digits of precision. Cost estimates use configured planning rates, not a provider invoice. Mock readings and seed cases are curated fixtures; execution, validation, concurrency, and tracing are real.', '', 'See trace.jsonl for loop IDs, timing, attempts, usage (null when unknown), and estimated costs.', '');
   return lines.join('\n');
 }

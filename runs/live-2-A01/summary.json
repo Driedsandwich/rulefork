@@ -1,0 +1,98 @@
+{
+  "evidenceType": "historical live run supplied before M3; not rerun during M3",
+  "sourceArtifacts": "out/live-2-A01/report.json and trace.jsonl (local, not included)",
+  "runId": "8e84d59a-422a-4c91-a16e-0f0b535ea0e0",
+  "mode": "live",
+  "fixture": "A01",
+  "models": [
+    "gemini-3.5-flash"
+  ],
+  "startedAt": "2026-10-30T10:23:18.243Z",
+  "endedAt": "2026-10-30T10:24:18.966Z",
+  "status": "incomplete",
+  "acceptedReadings": [],
+  "checkedInputs": 153,
+  "witnesses": 0,
+  "providerAttempts": 11,
+  "failedCalls": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "attempt": 1,
+      "providerStatus": 429,
+      "errorBody": null
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "attempt": 1,
+      "providerStatus": 429,
+      "errorBody": null
+    },
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "attempt": 2,
+      "providerStatus": 429,
+      "errorBody": null
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "attempt": 1,
+      "providerStatus": 503,
+      "errorBody": null
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "attempt": 2,
+      "providerStatus": 503,
+      "errorBody": null
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "attempt": 2,
+      "providerStatus": 503,
+      "errorBody": null
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "attempt": 1,
+      "providerStatus": 503,
+      "errorBody": null
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "attempt": 2,
+      "providerStatus": 429,
+      "errorBody": null
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "attempt": 1,
+      "providerStatus": 429,
+      "errorBody": null
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "attempt": 2,
+      "providerStatus": 429,
+      "errorBody": null
+    }
+  ],
+  "httpStatusCounts": {
+    "429": 6,
+    "503": 4
+  },
+  "limitations": [
+    "Old traces discarded response bodies; HTTP 400 cause cannot be confirmed retrospectively.",
+    "Checked input counts do not establish a valid comparison when fewer than two distinct readings exist.",
+    "No evidence that M3 fixes succeed against live providers."
+  ]
+}

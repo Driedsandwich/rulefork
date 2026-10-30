@@ -1,6 +1,9 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { InferenceOutput } from '@mozaik-ai/core';
+import type { ProviderFailure } from './provider-error.js';
+
+export type FailedCall = ProviderFailure & { taskId: string; agent: string; model: string; attempt: number; retryDelayMs?: number; retryStoppedReason?: string };
 
 export type Usage = { inputTokens: number; outputTokens: number; totalTokens: number };
 export type Task = {
@@ -12,6 +15,7 @@ export type Task = {
 export class Trace {
   readonly tasks = new Map<string, Task>();
   readonly events: Record<string, unknown>[] = [];
+  readonly failures: FailedCall[] = [];
   constructor(readonly runId: string, readonly path: string, readonly mock: boolean) {
     mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, '');
   }
@@ -27,13 +31,18 @@ export class Trace {
     const task = this.tasks.get(contextId);
     if (task) { task.loopId = loopId; this.write({ kind: 'loop.started', ...task }); }
   }
-  attempt(contextId: string, data: {
+  attempt(contextId: string, data: Partial<ProviderFailure> & {
     startedAt: string; endedAt: string; attempt: number; usage?: InferenceOutput['tokenUsage'];
     estimatedCostUsd: number | null; error?: string; reservedUsd: number;
+    retryDelayMs?: number; retryStoppedReason?: string;
   }): void {
     const task = this.tasks.get(contextId);
     if (!task) return;
     task.attempts++;
+    if (data.error) this.failures.push({ taskId: task.taskId, agent: task.agent, model: task.model,
+      attempt: data.attempt, providerStatus: data.providerStatus ?? null,
+      errorBody: data.errorBody ?? 'No provider error body available', retryAfterMs: data.retryAfterMs ?? null,
+      retryDelayMs: data.retryDelayMs, retryStoppedReason: data.retryStoppedReason });
     if (!data.usage) task.usageComplete = false;
     if (data.usage) {
       task.usage ??= { inputTokens: 0, outputTokens: 0, totalTokens: 0 };

@@ -1,0 +1,39 @@
+{
+  "evidenceType": "historical live run supplied before M3; not rerun during M3",
+  "sourceArtifacts": "out/live-3-A01-haiku/report.json and trace.jsonl (local, not included)",
+  "runId": "7450541f-059d-47ee-93ea-ca4d8dede4ec",
+  "mode": "live",
+  "fixture": "A01",
+  "models": [
+    "claude-haiku-4-5"
+  ],
+  "startedAt": "2026-10-30T10:25:36.506Z",
+  "endedAt": "2026-10-30T10:26:12.843Z",
+  "status": "incomplete",
+  "acceptedReadings": [
+    {
+      "id": "I3",
+      "name": "Shipping charge based on merchandise total before vouchers"
+    }
+  ],
+  "checkedInputs": 163,
+  "witnesses": 0,
+  "providerAttempts": 14,
+  "failedCalls": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "attempt": 1,
+      "providerStatus": 400,
+      "errorBody": null
+    }
+  ],
+  "httpStatusCounts": {
+    "400": 1
+  },
+  "limitations": [
+    "Old traces discarded response bodies; HTTP 400 cause cannot be confirmed retrospectively.",
+    "Checked input counts do not establish a valid comparison when fewer than two distinct readings exist.",
+    "No evidence that M3 fixes succeed against live providers."
+  ]
+}

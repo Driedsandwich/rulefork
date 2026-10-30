@@ -6,7 +6,15 @@ For product owners, business analysts, QA engineers, and developers translating 
 
 Entry for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle). Built in TypeScript on **Mozaik 4.1.0**, pinned exactly in `package.json` and the tracked npm lockfile.
 
-**Live run 1 was real and failed to find A01's ambiguity.** [The recorded run](runs/live-1/README.md), using Gemini `gemini-3.5-flash-lite`, returned three identical before-voucher tables and **0 disagreements over 159 inputs**. This exposed a coordination failure: concurrent copies of the same model converged. The current flow detects that convergence and asks for alternatives through shared state. Offline regression tests replay the recorded tables; **the revised flow has not yet been rerun against a real provider**. Examples under `examples/` are explicitly **mock**.
+**Live ambiguity detection is not yet demonstrated.** [Live run 1](runs/live-1/README.md) returned three identical before-voucher tables and **0 disagreements over 159 inputs**. The M2 coordination change detects duplicate readings and requests alternatives through shared state. Subsequent live runs encountered these failures:
+
+| Supplied historical run | Result | Recorded failed calls |
+| --- | --- | --- |
+| [Gemini A01](runs/live-2-A01/summary.json), `gemini-3.5-flash` | Incomplete; 0 accepted readings | Six HTTP 429, four HTTP 503 |
+| [Gemini C01](runs/live-2-C01/summary.json), `gemini-3.5-flash` | Incomplete; 0 accepted readings | Eight HTTP 429 |
+| [Anthropic A01](runs/live-3-A01-haiku/summary.json), `claude-haiku-4-5` | Incomplete; one before-voucher reading; 0 disagreements | Scout HTTP 400 |
+
+M3 adds bounded exponential retries, sanitized failure diagnostics, explicit partial results, role models, and a Scout schema compatibility fix supported by installed-source inspection. **M3 has only been tested offline; no successful live rerun is claimed.** The old traces discarded error bodies, so the historical 400 cause remains inferred. Examples under `examples/` are explicitly **mock**.
 
 ## Run in two minutes — no credentials
 
@@ -117,7 +125,7 @@ For a new text file, a contract-reader loop first proposes the common input/outp
 
 The hunter combines model-proposed inputs with deterministic boundary generation from schema bounds, policy numbers, and table constants. It admits only inputs satisfying the shared schema and constraints, deduplicates them, and executes **every accepted table on each common input**. Tables use a bounded JSON expression DSL with FIRST-match semantics; model-generated code is never evaluated. Decimal calculations use 50 digits of precision. Markdown shows up to ten witnesses; JSON retains all found witnesses (search capped at 3,000 candidates).
 
-## Live mode — ready for a rerun after the failed first run
+## Live mode — M3 ready for validation
 
 Copy `.env.example` to `.env` locally and set **one** provider's real key. `.env` is ignored by git. The CLI loads it with dotenv.
 
@@ -125,10 +133,10 @@ Copy `.env.example` to `.env` locally and set **one** provider's real key. `.env
 cp .env.example .env
 # Edit .env: set GEMINI_API_KEY to your own key.
 npm run build
-npm run rulefork -- A01 --live --out out/live-2-A01
-npm run trace -- out/live-2-A01/trace.jsonl
+npm run rulefork -- A01 --live --out out/m3-live-A01
+npm run trace -- out/m3-live-A01/trace.jsonl
 # Explicit after-voucher control: should not invent a competing reading.
-npm run rulefork -- C01 --live --out out/live-2-C01
+npm run rulefork -- C01 --live --out out/m3-live-C01
 # A new rule can be any UTF-8 text file, up to 12,000 characters:
 npm run rulefork -- my-rule.txt --live --out out/live-custom
 ```
@@ -138,7 +146,7 @@ Provider/model selection:
 | Environment setting | Gemini (default) | Anthropic alternative |
 | --- | --- | --- |
 | `RULEFORK_PROVIDER` | `gemini` | `anthropic` |
-| `RULEFORK_MODEL` when unset/empty | `gemini-3.5-flash-lite` | `claude-haiku-4-5` |
+| `RULEFORK_MODEL` when unset/empty | `gemini-3.5-flash` | `claude-haiku-4-5` |
 | Provider credential | `GEMINI_API_KEY` | `ANTHROPIC_API_KEY` |
 
 ```sh
@@ -149,7 +157,14 @@ RULEFORK_PROVIDER=anthropic RULEFORK_MODEL=claude-haiku-4-5 \
 
 These are registered model names in the installed Mozaik 4.1.0 package, not claims about your provider account's availability. The provider environment names follow the [Mozaik reference](docs/prep/mozaik_reference.md) and native adapters. Unknown model/provider combinations fail before any request. `--mock` / `--live` override `RULEFORK_MODE`; mock is the default.
 
-The live path uses Mozaik's model registry, default inference validation, structured output, and public native endpoint mappers. A small transport adapter uses the official provider SDKs with automatic retries **disabled** so the shared limiter counts every attempt. It also forwards the Gemini output-token cap omitted by Mozaik 4.1.0's mapper. Offline transport tests verify both adapters. The recorded first run demonstrates actual Gemini inference with the old coordination, but failed ambiguity detection; Anthropic and the revised coordination remain unverified live.
+Optional overrides are `RULEFORK_MODEL_INTERPRETER` (all three readers), `RULEFORK_MODEL_SCOUT`, `RULEFORK_MODEL_CRITIC`, `RULEFORK_MODEL_HUNTER`, and `RULEFORK_MODEL_DISCOVERY`. Each inherits `RULEFORK_MODEL`, then the provider default, when empty. All roles use the selected provider; cross-provider routing is not implemented. Mock mode ignores model overrides. For example, after configuring Gemini credentials:
+
+```sh
+RULEFORK_MODEL=gemini-3.5-flash RULEFORK_MODEL_HUNTER=gemini-3.5-flash-lite \
+  npm run rulefork -- A01 --live --out out/m3-role-models
+```
+
+The live path uses Mozaik's model registry, default inference validation, structured output, and public native endpoint mappers. A small transport adapter uses the official provider SDKs with automatic retries **disabled** so the shared limiter counts every attempt. It forwards the Gemini output-token cap omitted by Mozaik 4.1.0's mapper and preserves `Retry-After` before Google's SDK drops response headers. Offline transport tests verify both adapters and the Scout's actual request. The Scout schema no longer sends `maxItems`, which the installed Anthropic schema helper demotes to description text; the host still enforces at most six hypotheses. See [code evidence and limits of the diagnosis](docs/API_NOTES.md#m3-scout-http-400-diagnosis-offline).
 
 For the rerun, inspect whether A01 produces grounded before/after-voucher tables and a witness such as `{merchandise_total:5000,voucher:600}`. Check that C01 has no invented alternative and that candidate claims/retries appear in the trace. Do not treat a clean exit or a mock replay as evidence of live recall. Preserve `runs/live-1` as the failed baseline.
 
@@ -162,20 +177,29 @@ All settings are in `.env.example`:
 | `RULEFORK_MAX_CONCURRENT` | 4 | Shared maximum simultaneous provider requests |
 | `RULEFORK_RPM` | 60 | Rolling 60-second request-attempt limit |
 | `RULEFORK_MAX_CALLS` | 30 | Hard admission limit, including retries |
-| `RULEFORK_RETRIES` | 1 | Extra attempts on 429 or 5xx; configurable 0–3 |
+| `RULEFORK_RETRIES` | 3 | Extra attempts on 429 or 5xx (including 503); configurable 0–3 |
+| `RULEFORK_RETRY_BASE_MS` | 1000 | Initial exponential backoff, with 50–100% jitter |
+| `RULEFORK_RETRY_MAX_DELAY_MS` | 15000 | Cap on exponential delay; a longer Retry-After takes precedence |
+| `RULEFORK_RETRY_MAX_WAIT_MS` | 60000 | Maximum cumulative retry sleep per task |
 | `RULEFORK_BUDGET_USD` | 1 | Stop new admissions when estimated budget cannot cover reservation |
 | `RULEFORK_RESERVE_USD` | 0.05 | Minimum reservation per admitted request |
 | `RULEFORK_INPUT_USD_PER_MTOK` | 1 | Configurable input-token **planning rate** |
 | `RULEFORK_OUTPUT_USD_PER_MTOK` | 5 | Configurable output-token **planning rate** |
 | `RULEFORK_MAX_OUTPUT_TOKENS` | 4096 | Explicit output cap forwarded to both SDKs |
-| `RULEFORK_REQUEST_TIMEOUT_MS` | 30000 | Provider SDK request timeout |
+| `RULEFORK_REQUEST_TIMEOUT_MS` | 30000 | Provider SDK per-attempt timeout |
 | `RULEFORK_DEADLINE_MS` | 180000 | Whole-run wait/admission deadline |
 
 The two default dollar rates are illustrative planning estimates, **not verified provider prices**. Set your account's rates before a live run. Each request reserves the greater of the minimum reservation and a prompt-length/output-cap estimate. Returned usage settles that reservation. Failed requests or missing usage retain the reservation; their measured cost stays `null`. Reasoning tokens are covered conservatively by using the greater of output tokens and total minus input tokens. Cache discounts are not applied.
 
-The hard call limit is exact at the SDK-call boundary. The dollar stop is an **estimate-based admission stop**, not a guaranteed invoice cap. Already admitted calls can finish after a stop; the public Mozaik interface has no cancellation signal. SDK timeouts bound normal network waits. Exhausted budgets, failed critics, invalid outputs, execution errors, or timeouts yield **INCOMPLETE**, never a false claim of agreement. Exit codes: 0 completed analysis, 2 incomplete run, 1 invalid CLI/input.
+Retries wait for the greater of the jittered exponential delay and `Retry-After` (seconds or HTTP date). If that delay exceeds the remaining retry-wait allowance or run deadline, the task stops without retrying early. Backoff releases its concurrency slot; retries pass through the same RPM, call-count, and dollar admission checks. Rate-limit queue time is bounded by the whole-run deadline. Persistent quota exhaustion cannot be repaired by retries, and no readings are fabricated when every request fails.
+
+The call limit counts admitted inference attempts, including retries. The dollar stop is an **estimate-based admission stop**, not a guaranteed invoice cap. Already admitted calls can finish after a stop; the public Mozaik interface has no cancellation signal. SDK timeouts bound normal network waits; local timeout records mark the provider outcome unknown. Exhausted budgets, failed critics, invalid outputs, execution errors, or timeouts leave the run **INCOMPLETE**, never a false claim of agreement. Exit codes: 0 completed analysis, 2 incomplete run (including useful partial results), 1 invalid CLI/input.
+
+Partial runs preserve every accepted, evidence-reviewed reading and continue host execution and alternative search with available results, even when the Scout or hunter fails. `completeness` is `complete`, `partial` (at least one accepted reading), or `none`; `missingWork` lists unfinished work. `comparison` records a witnessed `disagreement`, a complete run's `no_disagreement_found`, or `not_concluded`/`insufficient_readings`. One surviving reading is useful output but cannot establish agreement. A draft whose critic fails remains unaccepted.
 
 Every started analysis writes `trace.jsonl`, including failed initialization. `loop.started` / `loop.finished` records contain run ID, task ID, agent, real Mozaik loop ID, model, start/end timestamps, status, usage, and estimated USD cost. `attempt` records expose retry timing, reservations, and unknown usage; `state` records explain draft/review/revision/search events. `usageComplete=false` marks totals with unknown attempts. Mock cost is zero and token usage is `null`; no synthetic token counts are presented as measurements.
+
+Every failed attempt also records `providerStatus` (null when unavailable), a sanitized `errorBody` excerpt of at most 500 characters, `retryAfterMs`, and either `retryDelayMs` or `retryStoppedReason`. These appear in JSON `providerFailures` and the Markdown failed-call table, including attempts that later recovered. Only diagnostic message/type/code/status fields are retained from structured bodies; request objects and headers are excluded. Credential values, credential assignments, authorization strings, URLs, and opaque key-like values are redacted before truncation. An unavailable body is stated explicitly.
 
 ```sh
 npm run trace -- examples/coordinated-mock-A01/trace.jsonl
@@ -185,7 +209,7 @@ The script prints a per-task Markdown table and pairwise loop overlaps. Loop ove
 
 ## Tests and honest limitations
 
-`npm test` runs with both TCP connections and real `fetch` disabled. It covers all supplied expected outputs, every fixture through the concurrent workflow, all three controls, quote rejection/repair (even with a faulty critic), initial prompt isolation, shared alternatives, slow-scout coordination, unique claims, replay of live-1's identical tables, bounded persistent convergence, invented control readings with authentic quotes, concurrency/RPM limits, budget reservations, retries, malformed results, timeouts, discovery, CLI artifacts, and both provider wire formats with stub responses. `npm run build` performs strict TypeScript checking, including library types.
+`npm test` runs with both TCP connections and real `fetch` disabled. It covers all supplied expected outputs, every fixture through the concurrent workflow, all three controls, quote rejection/repair (even with a faulty critic), initial prompt isolation, shared alternatives, slow-scout coordination, unique claims, replay of live-1's identical tables, bounded persistent convergence, invented control readings with authentic quotes, concurrency/RPM limits, budget reservations, retries, malformed results, timeouts, discovery, CLI artifacts, and both provider wire formats with stub responses. M3 tests additionally check 429/503 recovery, Retry-After and cumulative wait bounds, released slots during backoff, sanitized diagnostics, partial/zero-reading results, role models, and the Scout schema compatibility diagnosis. `npm run build` performs strict TypeScript checking, including library types.
 
 The mock inference runner follows the official [custom-inference-runner example](https://github.com/jigjoy-ai/mozaik-examples/blob/8e063bdf198de830567721a12bb1581c95a5ae78/custom-inference-runner/src/runner.ts): it returns `ModelMessageItem` answers and terminal `inference.output` stream events. It replays **curated fixture tables, scout suggestions and seed inputs**. Its critic uses fixture tables as an oracle for semantic rejection and no-alternative checks; that is not a language model quality test. The live-convergence test reuses the three real recorded tables as initial answers, then scripts the alternatives; it does not replay an observed successful live repair. Mozaik loops, shared-state coordination, quote checks, input generation/validation, execution, limiter, reports, and tracing are real.
 

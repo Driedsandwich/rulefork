@@ -12,7 +12,8 @@ export const readingSchema = schema('reading', {
   evidence: { type: 'array', items: { type: 'object', properties: { row: { type: 'integer' }, quote: string, explanation: string }, required: ['row','quote','explanation'], additionalProperties: false } },
 });
 export const scoutSchema = schema('ambiguity_candidates', {
-  candidates: { type: 'array', maxItems: 6, items: { type: 'object', properties: { quote: string, reading: string, rationale: string }, required: ['quote', 'reading', 'rationale'], additionalProperties: false } },
+  // Anthropic's strict schema subset omits maxItems; parseCandidates enforces 6.
+  candidates: { type: 'array', items: { type: 'object', properties: { quote: string, reading: string, rationale: string }, required: ['quote', 'reading', 'rationale'], additionalProperties: false } },
 });
 export const criticSchema = schema('critique', { supported: { type: 'boolean' }, reasons: { type: 'array', items: string } });
 export const huntSchema = schema('candidates', { inputs_json: string, focus: string });

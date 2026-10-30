@@ -24,13 +24,15 @@ test('concurrency and rolling rate windows are shared across requests', async ()
   for (let i = 2; i < starts.length; i++) assert.ok(starts[i]! - starts[i - 2]! >= 65);
 });
 test('bounded retry counts every 429/5xx attempt; nonretryable errors stop immediately', async () => {
-  for (const status of [429, 503, 401]) {
+  for (const status of [429, 503, 400, 401]) {
     let calls = 0;
-    const { runner, trace, request } = setup({ retries: 1 }, true, { async run() { calls++; throw Object.assign(new Error('secret provider error body'), { status }); }, async *stream() {} });
+    const { runner, trace, request } = setup({ retries: 1, retryBaseMs: 10 }, true, { async run() { calls++; throw Object.assign(new Error('Unavailable; api_key=private-value'), { status }); }, async *stream() {} });
     assert.ok(failed(await runner.run(request())));
-    assert.equal(calls, status === 401 ? 1 : 2);
+    assert.equal(calls, status === 400 || status === 401 ? 1 : 2);
     assert.equal(runner.calls, calls);
-    assert.ok(!JSON.stringify(trace.events).includes('secret provider error body'));
+    assert.ok(!JSON.stringify(trace.events).includes('private-value'));
+    assert.equal(trace.failures.length, calls);
+    assert.ok(trace.failures.every(f => f.providerStatus === status && f.errorBody.includes('Unavailable')));
   }
 });
 test('concurrent calls cannot reserve the same last call or USD budget', async () => {

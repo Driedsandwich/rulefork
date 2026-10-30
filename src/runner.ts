@@ -2,6 +2,7 @@ import {
   ModelMessageItem, SemanticEvent, type InferenceInput, type InferenceOutput, type InferenceRunner,
 } from '@mozaik-ai/core';
 import type { Trace } from './trace.js';
+import { providerFailure, type ProviderFailure } from './provider-error.js';
 
 export const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 export function reply(value: unknown): InferenceOutput {
@@ -11,12 +12,14 @@ export type Limits = {
   concurrent: number; rpm: number; maxCalls: number; retries: number; budgetUsd: number;
   inputUsdPerMillion: number; outputUsdPerMillion: number; reserveUsd: number;
   deadlineMs: number; requestTimeoutMs: number; maxOutputTokens: number;
+  retryBaseMs: number; retryMaxDelayMs: number; retryMaxWaitMs: number;
 };
 export const defaultLimits: Limits = {
-  concurrent: 4, rpm: 60, maxCalls: 30, retries: 1, budgetUsd: 1,
+  concurrent: 4, rpm: 60, maxCalls: 30, retries: 3, budgetUsd: 1,
   // Planning rates, deliberately configurable; NOT claims about provider prices.
   inputUsdPerMillion: 1, outputUsdPerMillion: 5, reserveUsd: 0.05,
   deadlineMs: 180_000, requestTimeoutMs: 30_000, maxOutputTokens: 4096,
+  retryBaseMs: 1000, retryMaxDelayMs: 15_000, retryMaxWaitMs: 60_000,
 };
 export class GuardedRunner implements InferenceRunner {
   active = 0; peak = 0; calls = 0; spentEstimate = 0; reserved = 0;
@@ -30,6 +33,24 @@ export class GuardedRunner implements InferenceRunner {
     this.deadline = Date.now() + limits.deadlineMs;
   }
   stop(): void { this.stopped = true; }
+  async drain(): Promise<void> {
+    // The deadline settles active attempts even if a custom runner never returns.
+    while (this.active > 0) await delay(1);
+  }
+  private async infer(input: InferenceInput): Promise<InferenceOutput> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        this.inner.run(input),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(Object.assign(new Error('Inference timeout'), {
+            name: 'TimeoutError',
+            errorBody: 'Run deadline reached; provider outcome unknown',
+          })), Math.max(1, this.deadline - Date.now()));
+        }),
+      ]);
+    } finally { if (timer) clearTimeout(timer); }
+  }
   private async acquire(reserve: number): Promise<void> {
     for (;;) {
       const now = Date.now();
@@ -46,6 +67,8 @@ export class GuardedRunner implements InferenceRunner {
     }
   }
   async run(input: InferenceInput): Promise<InferenceOutput> {
+    let waitedMs = 0;
+    let timedOut = false;
     try {
       for (let attempt = 1; ; attempt++) {
         const reserve = this.trace.mock ? 0 : Math.max(this.limits.reserveUsd,
@@ -55,8 +78,11 @@ export class GuardedRunner implements InferenceRunner {
         let usage: InferenceOutput['tokenUsage'];
         let cost: number | null = this.trace.mock ? 0 : null;
         let errorText: string | undefined;
+        let failure: ProviderFailure | undefined;
+        let retryDelayMs: number | undefined;
+        let retryStoppedReason: string | undefined;
         try {
-          const output = await this.inner.run(input);
+          const output = await this.infer(input);
           usage = output.tokenUsage;
           if (!this.trace.mock && usage) cost = (usage.inputTokens * this.limits.inputUsdPerMillion + Math.max(usage.outputTokens, usage.totalTokens - usage.inputTokens) * this.limits.outputUsdPerMillion) / 1_000_000;
           // No tool execution or unbounded continuation is allowed at this boundary.
@@ -67,20 +93,30 @@ export class GuardedRunner implements InferenceRunner {
           }
           return output;
         } catch (error) {
-          // Avoid serializing provider error bodies, headers, or secrets into trace files.
-          const status = (error as { status?: number; code?: number })?.status ?? (error as { code?: number })?.code;
-          errorText = typeof status === 'number' ? `Provider request failed (status ${status})` : 'Inference failed (no response or invalid output)';
-          if (attempt > this.limits.retries || !(status === 429 || typeof status === 'number' && status >= 500 && status < 600)) throw new Error(errorText);
+          timedOut = error instanceof Error && error.name === 'TimeoutError';
+          failure = providerFailure(error);
+          const status = failure.providerStatus;
+          errorText = status !== null ? `Provider request failed (status ${status}): ${failure.errorBody}` : `Inference failed: ${failure.errorBody}`;
+          const retryable = status === 429 || status !== null && status >= 500 && status < 600;
+          const backoff = Math.min(this.limits.retryMaxDelayMs, this.limits.retryBaseMs * 2 ** (attempt - 1));
+          const proposedDelay = Math.max(failure.retryAfterMs ?? 0, Math.ceil(backoff * (0.5 + Math.random() * 0.5)));
+          retryStoppedReason = !retryable ? 'nonretryable' : attempt > this.limits.retries ? 'retry_limit'
+            : proposedDelay > this.limits.retryMaxWaitMs - waitedMs ? 'retry_wait_budget'
+            : this.stopped || Date.now() + proposedDelay >= this.deadline ? 'run_deadline' : undefined;
+          if (retryStoppedReason) throw new Error(`${errorText} [${retryStoppedReason}]`);
+          retryDelayMs = proposedDelay;
         } finally {
           this.active--; this.reserved -= reserve; this.spentEstimate += cost ?? reserve;
-          this.trace.attempt(input.context.id, { startedAt, endedAt: new Date().toISOString(), attempt, usage, estimatedCostUsd: cost, reservedUsd: reserve, error: errorText });
+          this.trace.attempt(input.context.id, { startedAt, endedAt: new Date().toISOString(), attempt, usage, estimatedCostUsd: cost, reservedUsd: reserve, error: errorText, ...failure, retryDelayMs, retryStoppedReason });
         }
-        await delay(100 * 2 ** (attempt - 1));
+        // Release the concurrency slot during backoff. Every retry is re-admitted.
+        waitedMs += retryDelayMs!;
+        await delay(retryDelayMs!);
       }
     } catch (error) {
       // Mozaik 4.1.0 runLoop is fire-and-forget and does not catch runner rejections.
       // An explicit failure envelope terminates the loop; the app marks it FAILED.
-      return reply({ __rulefork_error: error instanceof Error ? error.message : 'Inference failed' });
+      return reply({ __rulefork_error: error instanceof Error ? error.message : 'Inference failed', __rulefork_timeout: timedOut });
     }
   }
   async *stream(input: InferenceInput): AsyncGenerator<SemanticEvent> {

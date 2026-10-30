@@ -13,7 +13,8 @@ import { MockRunner } from './mock.js';
 import * as prompts from './prompts.js';
 import { defaultLimits, GuardedRunner, type Limits } from './runner.js';
 import { compare, generateCandidates, type Witness } from './search.js';
-import { Trace, type Task } from './trace.js';
+import { Trace, type Task, type FailedCall } from './trace.js';
+import { resolveModels, type RoleModels, type Role } from './models.js';
 import { markdown } from './report.js';
 import { matchingReading, parseCandidates, type Candidate, type Duplicate, type ReaderOutcome } from './coordination.js';
 
@@ -21,6 +22,7 @@ export type RunOptions = {
   rule: Rule | { id: string; domain: string; policy_text: string };
   mode: 'mock' | 'live'; out: string; provider?: 'gemini' | 'anthropic'; model?: string;
   limits?: Partial<Limits>; mockRepair?: boolean; runner?: InferenceRunner;
+  models?: RoleModels;
 };
 export type Report = {
   runId: string; mode: 'mock' | 'live'; status: 'disagreement' | 'agreement_on_tested_inputs' | 'incomplete';
@@ -30,6 +32,9 @@ export type Report = {
   errors: string[]; tasks: Task[]; peakConcurrentRequests: number; estimatedSpentOrReservedUsd: number;
   limits: Limits; tracePath: string;
   coordination: { candidates: Candidate[]; duplicates: Duplicate[]; readers: ReaderOutcome[] };
+  completeness: 'complete' | 'partial' | 'none';
+  comparison: 'disagreement' | 'no_disagreement_found' | 'not_concluded' | 'insufficient_readings';
+  missingWork: string[]; providerFailures: FailedCall[]; models: Record<Role, string>;
 };
 type Slot = {
   revision: number; repairs: number; alternatives: number;
@@ -66,7 +71,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
   const state = new SharedState();
   const rt = defineRuntime<SharedState>();
   const provider = options.provider ?? 'gemini';
-  const model = options.mode === 'mock' ? 'rulefork-fixture-mock' : options.model ?? (provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'claude-haiku-4-5');
+  const models = resolveModels(options.mode, provider, options.model, options.models);
   let guarded: GuardedRunner | undefined;
   let finished = false;
   type Job = { contextId: string; complete: (answer: unknown, error?: string) => void };
@@ -113,10 +118,12 @@ export async function analyze(options: RunOptions): Promise<Report> {
     state.slots.forEach(s => { if (s.status === 'working') s.status = 'failed'; });
     state.seedsDone = true; state.refinementDone = true; state.scoutDone = true;
   }
-  function task(agent: Agent, kind: string, request: Record<string, unknown>, format: StructuredOutputFormat, complete: Job['complete']): void {
+  function task(agent: Agent, kind: 'interpret' | 'scout' | 'critic' | 'hunt' | 'discover', request: Record<string, unknown>, format: StructuredOutputFormat, complete: Job['complete']): void {
     if (finished) return;
     const context = ModelContext.create().addContextItem(DeveloperMessageItem.create(agent.getDeveloperMessage()));
     const taskId = `${agent.getManifest().name}/${kind}/${trace.tasks.size + 1}`;
+    const role = ({ interpret: 'interpreter', scout: 'scout', critic: 'critic', hunt: 'hunter', discover: 'discovery' } as const)[kind];
+    const model = models[role];
     trace.start(context.id, taskId, agent.getManifest().name, model);
     jobs.set(context.id, { contextId: context.id, complete });
     try {
@@ -153,7 +160,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
         phase: slot.alternatives ? 'alternative' : 'initial',
         ...(slot.alternatives ? { claimedCandidate: slot.candidate ?? null, candidates: state.proposals, existingReadings: [...state.accepted.values()] } : {}),
       }, prompts.readingSchema, (answer, error) => {
-        if (error) { slot.status = 'failed'; state.errors.push(`${agent.getManifest().name}: ${error}`); return; }
+        if (error) { slot.status = 'failed'; slot.reason = error; state.errors.push(`${agent.getManifest().name}: ${error}`); return; }
         try {
           slot.draft = undefined; slot.noAlternative = undefined;
           if (object(answer) && answer.outcome === 'no_alternative') {
@@ -204,7 +211,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
     const { reader } = event.payload as { reader: number };
     const slot = state.slots[reader]!, draft = slot.draft;
     task(critic, 'critic', { reader, draft, noAlternative: slot.noAlternative, candidates: state.proposals, existingReadings: [...state.accepted.values()] }, prompts.criticSchema, (answer, error) => {
-      if (error) { slot.status = 'failed'; state.errors.push(`Critic for I${reader + 1}: ${error}`); return; }
+      if (error) { slot.status = 'failed'; slot.reason = `Evidence review unavailable: ${error}`; state.errors.push(`Critic for I${reader + 1}: ${error}`); return; }
       const deterministic = draft ? evidenceErrors(draft, state.rule!.policy_text) : [];
       const valid = object(answer) && typeof answer.supported === 'boolean' && Array.isArray(answer.reasons) && answer.reasons.every(x => typeof x === 'string');
       const reasons = [...deterministic, ...(valid ? answer.reasons as string[] : ['Malformed critic verdict'])];
@@ -283,7 +290,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
       answer = JSON.parse(p.answer.content.text);
       if (object(answer) && typeof answer.__rulefork_error === 'string') error = answer.__rulefork_error;
     } catch { error = 'Model did not return valid JSON'; }
-    trace.finish(job.contextId, error ? 'failed' : 'completed', error);
+    trace.finish(job.contextId, error ? object(answer) && answer.__rulefork_timeout === true ? 'timeout' : 'failed' : 'completed', error);
     // Complete outside the synchronous event broadcast to avoid reentrant task dispatch.
     queueMicrotask(() => {
       if (finished) return;
@@ -292,11 +299,11 @@ export async function analyze(options: RunOptions): Promise<Report> {
     });
   })] });
   try {
-    const inner = options.runner ?? (options.mode === 'mock' ? new MockRunner(options.mockRepair ?? true) : liveRunner(provider, model, limits));
+    const inner = options.runner ?? (options.mode === 'mock' ? new MockRunner(options.mockRepair ?? true) : liveRunner(provider, Object.values(models), limits));
     guarded = new GuardedRunner(inner, limits, trace);
     rt.initializeRuntime({ state, inferenceRunnerConfig: { runner: guarded } });
     [observer, human, scout, ...interpreters, critic, hunter, discoverer].forEach(rt.join);
-    trace.write({ kind: 'run.started', model, provider: options.mode === 'mock' ? 'none' : provider, limits });
+    trace.write({ kind: 'run.started', model: models.interpreter, models, provider: options.mode === 'mock' ? 'none' : provider, limits });
     timer = setTimeout(() => {
       guarded!.stop(); failAll('Run deadline reached; in-flight tasks are incomplete');
       for (const job of jobs.values()) trace.finish(job.contextId, 'timeout', 'Run deadline');
@@ -319,7 +326,7 @@ export async function analyze(options: RunOptions): Promise<Report> {
     }
     await completion;
   } catch (e) { failAll(String(e)); finished = true; }
-  finally { if (timer) clearTimeout(timer); guarded?.stop(); }
+  finally { if (timer) clearTimeout(timer); guarded?.stop(); await guarded?.drain(); }
   recompute();
   const errors = [...state.errors, ...state.search.errors];
   const complete = state.slots.every(s => s.status === 'accepted' || s.status === 'no_alternative') && state.accepted.size > 0 && state.scoutDone && state.search.checked > 0 && errors.length === 0;
@@ -331,8 +338,14 @@ export async function analyze(options: RunOptions): Promise<Report> {
     witnesses: state.search.witnesses, critiques: state.critiques, errors, tasks: [...trace.tasks.values()],
     peakConcurrentRequests: guarded?.peak ?? 0, estimatedSpentOrReservedUsd: guarded ? guarded.spentEstimate + guarded.reserved : 0, limits, tracePath: trace.path,
     coordination: { candidates: state.proposals, duplicates: state.duplicates, readers: state.slots.map((s, reader) => ({ reader, status: s.status, reason: s.reason, alternativeAttempts: s.alternatives })) },
+    completeness: complete ? 'complete' : state.accepted.size ? 'partial' : 'none',
+    comparison: state.search.witnesses.length ? 'disagreement' : complete && state.search.checked > 0 ? 'no_disagreement_found' : state.accepted.size >= 2 ? 'not_concluded' : 'insufficient_readings',
+    missingWork: complete ? [] : [...new Set([
+      ...state.slots.flatMap((s, i) => s.status === 'failed' || s.status === 'working' ? [`I${i + 1}: ${s.reason || 'No accepted reading or reviewed no-alternative conclusion'}`] : []),
+      ...errors,
+    ])], providerFailures: trace.failures, models,
   };
-  trace.write({ kind: 'run.finished', status: report.status, checkedInputs: report.checkedInputs, witnesses: report.witnesses.length, errors });
+  trace.write({ kind: 'run.finished', status: report.status, completeness: report.completeness, comparison: report.comparison, checkedInputs: report.checkedInputs, witnesses: report.witnesses.length, errors });
   writeFileSync(join(options.out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   writeFileSync(join(options.out, 'report.md'), markdown(report));
   return report;

@@ -1,0 +1,503 @@
+{
+  "runId": "d139cce7-a969-4a30-b707-88acd6347757",
+  "mode": "live",
+  "status": "agreement_on_tested_inputs",
+  "rule": {
+    "id": "C01",
+    "domain": "Shipping",
+    "policy_text": "Use the merchandise total after subtracting vouchers to decide shipping. If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits. Ignore shipping itself when testing the threshold.",
+    "input_schema": {
+      "additional_fields": false,
+      "fields": {
+        "merchandise_total": {
+          "type": "integer",
+          "description": "Merchandise value before vouchers, in credits.",
+          "minimum": 0
+        },
+        "voucher": {
+          "type": "integer",
+          "description": "Voucher reduction, in credits.",
+          "minimum": 0
+        }
+      },
+      "constraints": [
+        {
+          "op": "le",
+          "args": [
+            {
+              "field": "voucher"
+            },
+            {
+              "field": "merchandise_total"
+            }
+          ]
+        }
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "fields": {
+        "shipping": {
+          "type": "number",
+          "description": "Shipping charge in credits."
+        }
+      }
+    }
+  },
+  "schemaAssumptions": [],
+  "readings": [
+    {
+      "id": "I1",
+      "name": "Threshold-based shipping decision",
+      "interpretation": "Calculate the net merchandise amount by subtracting the voucher from the merchandise total. If this net amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "sub",
+                  "args": [
+                    {
+                      "field": "merchandise_total"
+                    },
+                    {
+                      "field": "voucher"
+                    }
+                  ]
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "If that amount is at least 5,000 credits, shipping is 0 credits",
+          "explanation": "This clause establishes the first condition: when the net merchandise total (after vouchers) meets or exceeds 5,000 credits, the output is 0 shipping."
+        },
+        {
+          "row": 1,
+          "quote": "otherwise shipping is 600 credits",
+          "explanation": "The 'otherwise' clause provides the fallback result when the net amount is below 5,000 credits, yielding 600 shipping."
+        },
+        {
+          "row": 0,
+          "quote": "Use the merchandise total after subtracting vouchers to decide shipping",
+          "explanation": "This opening instruction defines the operative amount to be tested: merchandise_total minus voucher, not the raw merchandise_total."
+        }
+      ]
+    }
+  ],
+  "checkedInputs": 158,
+  "candidateInputs": 158,
+  "rejectedInputs": 0,
+  "witnesses": [],
+  "critiques": [
+    {
+      "reader": 0,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "The decision table correctly interprets the policy's operative amount as merchandise_total minus voucher, supported by the exact quote 'Use the merchandise total after subtracting vouchers to decide shipping'.",
+        "Row 0's condition 'ge' with 5,000 credits threshold is directly supported by the exact quote 'If that amount is at least 5,000 credits, shipping is 0 credits'.",
+        "Row 0's result of 0 shipping is the exact output stated in the policy quote.",
+        "Row 1's fallback condition with 'true' and result of 600 credits is supported by the exact quote 'otherwise shipping is 600 credits'.",
+        "The interpretation correctly applies the policy instruction 'Ignore shipping itself when testing the threshold' by computing the threshold based only on the net merchandise amount, not including the shipping charge itself in the test.",
+        "The FIRST hit policy is appropriate as the policy establishes a complete if-otherwise partition with no overlapping conditions.",
+        "All evidence quotes are exact substrings of the policy text and semantically support their associated conditions and results."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "The interpretation correctly identifies the net merchandise value as merchandise_total minus voucher, which is explicitly stated in 'Use the merchandise total after subtracting vouchers to decide shipping'.",
+        "The threshold condition (>= 5,000 credits) is directly supported by 'If that amount is at least 5,000 credits, shipping is 0 credits'.",
+        "The fallback result (600 credits) is directly supported by 'otherwise shipping is 600 credits'.",
+        "The decision table implements a FIRST hit policy with two rows: row 0 evaluates ge(sub(merchandise_total, voucher), 5000) → shipping: 0, and row 1 applies the fallback with true → shipping: 600, which correctly orders the conditions.",
+        "The interpretation correctly excludes shipping from the threshold comparison, as supported by 'Ignore shipping itself when testing the threshold'.",
+        "All evidence quotes are exact substrings of the policy text and semantically support their associated conditions and results.",
+        "The input schema constraint (voucher <= merchandise_total) ensures the net amount is non-negative, preventing ambiguity in the calculation.",
+        "No fabricated clauses, invented exceptions, or contradictory interpretations are present."
+      ]
+    },
+    {
+      "reader": 1,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "The decision table correctly implements the policy's core rule: subtract voucher from merchandise_total to get net value, then apply the 5,000-credit threshold.",
+        "The threshold condition 'ge(sub(merchandise_total, voucher), 5000)' is directly supported by 'If that amount is at least 5,000 credits, shipping is 0 credits' where 'that amount' refers to merchandise total after subtracting vouchers per the opening instruction.",
+        "The fallback row with shipping of 600 credits is directly supported by 'otherwise shipping is 600 credits'.",
+        "The interpretation correctly identifies that 'Ignore shipping itself when testing the threshold' is automatically satisfied because the input schema contains only merchandise_total and voucher; shipping is not an input and therefore cannot be part of the threshold calculation.",
+        "All evidence quotes are exact substrings from the policy text and accurately support their associated conditions and results.",
+        "The FIRST hit policy is appropriate: the first condition determines zero shipping, and the unconditional fallback (when:true) handles all other cases with 600-credit shipping.",
+        "The interpretation makes explicit the assumption that 'that amount' refers to the result of subtracting vouchers from merchandise total, which is the only reading consistent with the policy's opening sentence."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 1,
+      "supported": true,
+      "reasons": [
+        "The existing reading I1 correctly interprets the policy's explicit language. The opening sentence 'Use the merchandise total after subtracting vouchers to decide shipping' directly establishes that the threshold comparison operates on the net amount (merchandise_total - voucher), not the raw merchandise_total.",
+        "The pronoun 'that amount' in the second sentence ('If that amount is at least 5,000 credits') unambiguously refers to the net amount just defined in the prior sentence, as confirmed by the existing reading's evidence citation.",
+        "The condition 'If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits' is correctly mapped to the decision table with the threshold test on (merchandise_total - voucher) >= 5000.",
+        "The instruction 'Ignore shipping itself when testing the threshold' is correctly interpreted: the 600-credit shipping fee is not added to or included in the threshold comparison—only the net merchandise amount is evaluated, which I1 implements.",
+        "All candidate suggestions (S1–S6) either reinforce the existing reading (S1, S3, S5, S6 all support the net-amount interpretation) or contradict explicit wording (S2 and S4 propose applying the threshold to merchandise_total alone, which directly conflicts with 'after subtracting vouchers' and the referent of 'that amount'). No plausible materially different reading is supported by the text."
+      ]
+    },
+    {
+      "reader": 1,
+      "revision": 1,
+      "supported": true,
+      "reasons": [
+        "The opening sentence 'Use the merchandise total after subtracting vouchers to decide shipping' explicitly establishes that the threshold comparison uses the net amount (merchandise_total minus voucher), not the raw merchandise_total. The phrase 'to decide shipping' directly ties this net calculation to the shipping decision rule that follows.",
+        "The pronoun 'that amount' in 'If that amount is at least 5,000 credits' has a clear proximate referent: 'the merchandise total after subtracting vouchers' from the immediately preceding sentence. This establishes that the threshold of 5,000 credits is applied to the voucher-adjusted amount.",
+        "The clause 'Ignore shipping itself when testing the threshold' confirms that the 600-credit shipping charge is not to be included in the threshold calculation, meaning only the net merchandise amount (post-voucher) is compared against 5,000 credits.",
+        "The noAlternative reasoning correctly identifies that S2 (threshold applied to merchandise_total alone, with vouchers subtracted only from output) contradicts the explicit text. The policy unambiguously states the voucher-adjusted amount is used 'to decide shipping,' not that vouchers are applied after the decision.",
+        "The decision table in I1 correctly implements the policy: subtract voucher from merchandise_total; if the result is ≥5,000 credits, output 0 shipping; otherwise output 600 credits. All evidence quotes are exact substrings that semantically support their associated conditions."
+      ]
+    }
+  ],
+  "errors": [],
+  "tasks": [
+    {
+      "taskId": "Ambiguity-scout/scout/1",
+      "agent": "Ambiguity-scout",
+      "contextId": "1783f3f8-5980-45b3-bf57-941bd9e98edd",
+      "loopId": "35ddaa23-b694-44a6-a5e9-56bc7b9b3573",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:50:57.092Z",
+      "endedAt": "2026-10-30T10:51:05.286Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1459,
+        "outputTokens": 612,
+        "totalTokens": 2071
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004519,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-1/interpret/2",
+      "agent": "Interpreter-1",
+      "contextId": "889ef248-d396-46e4-a81a-526abb1c417c",
+      "loopId": "baaf7a8c-9f61-40a5-81a6-36c4de8544ef",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:50:57.093Z",
+      "endedAt": "2026-10-30T10:51:02.942Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1872,
+        "outputTokens": 420,
+        "totalTokens": 2292
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.003972,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/3",
+      "agent": "Interpreter-2",
+      "contextId": "bc205033-e4d8-49f6-8a64-379f1742e800",
+      "loopId": "0f2666a3-d87b-4f64-9376-7f2fa032497b",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:50:57.093Z",
+      "endedAt": "2026-10-30T10:51:04.165Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1876,
+        "outputTokens": 508,
+        "totalTokens": 2384
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004416,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/4",
+      "agent": "Interpreter-3",
+      "contextId": "ccbfc848-02e6-4fa2-bf2b-aeb148697dd7",
+      "loopId": "153a651f-dbbd-4223-9d9e-eb586a239362",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:50:57.093Z",
+      "endedAt": "2026-10-30T10:51:03.929Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1880,
+        "outputTokens": 510,
+        "totalTokens": 2390
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.00443,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/5",
+      "agent": "Counterexample-hunter",
+      "contextId": "3e4e0e65-5788-4e50-95eb-ae6f0bbe9a26",
+      "loopId": "8e570443-a9d0-4e22-a8db-1dc6ede46fd5",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:50:57.095Z",
+      "endedAt": "2026-10-30T10:51:11.759Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1318,
+        "outputTokens": 494,
+        "totalTokens": 1812
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.003788,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "contextId": "db9984cf-9401-4f24-ba64-c43674db6c4e",
+      "loopId": "2e406662-7877-454b-ad33-16a871005691",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:02.943Z",
+      "endedAt": "2026-10-30T10:51:06.975Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1764,
+        "outputTokens": 245,
+        "totalTokens": 2009
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.002989,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/7",
+      "agent": "Evidence-critic",
+      "contextId": "7f618f4a-634c-4a27-ba67-a63a6b9c0b20",
+      "loopId": "3bac3cdd-6b58-4139-a7bd-3f55615a2556",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:03.930Z",
+      "endedAt": "2026-10-30T10:51:08.016Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1819,
+        "outputTokens": 280,
+        "totalTokens": 2099
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.003219,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/8",
+      "agent": "Evidence-critic",
+      "contextId": "4d5f5e10-e5fe-49ba-8dab-ba7ef321bc87",
+      "loopId": "aac76ed2-8654-4867-b25e-fd71aa6aaf48",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:04.166Z",
+      "endedAt": "2026-10-30T10:51:08.507Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1868,
+        "outputTokens": 290,
+        "totalTokens": 2158
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.003318,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/9",
+      "agent": "Interpreter-3",
+      "contextId": "13f42e46-1b92-4b4e-8c29-4ef8e166813b",
+      "loopId": "2ac50594-63a6-490e-91f3-3140038d6afd",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:08.016Z",
+      "endedAt": "2026-10-30T10:51:13.284Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2989,
+        "outputTokens": 336,
+        "totalTokens": 3325
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004669,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/10",
+      "agent": "Interpreter-2",
+      "contextId": "e56f4c79-fd1b-40f5-8c52-35eb22b11a8a",
+      "loopId": "84332bd1-389a-422e-b0e2-aba2aca02e77",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:08.507Z",
+      "endedAt": "2026-10-30T10:51:14.826Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 3024,
+        "outputTokens": 408,
+        "totalTokens": 3432
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.005064,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/11",
+      "agent": "Evidence-critic",
+      "contextId": "f0c4923f-99ec-48bb-a0d2-db2b42ceef9e",
+      "loopId": "7f7aca76-f219-4e4d-bfaf-eae152d9ec42",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:13.284Z",
+      "endedAt": "2026-10-30T10:51:17.185Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2715,
+        "outputTokens": 338,
+        "totalTokens": 3053
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004405,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/12",
+      "agent": "Evidence-critic",
+      "contextId": "700fa4c6-fa02-45fc-8996-e24e27e9fd90",
+      "loopId": "16b4c697-27f5-428c-9948-1852403f1b02",
+      "model": "claude-haiku-4-5",
+      "startedAt": "2026-10-30T10:51:14.826Z",
+      "endedAt": "2026-10-30T10:51:19.627Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2787,
+        "outputTokens": 338,
+        "totalTokens": 3125
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.004477,
+      "attempts": 1
+    }
+  ],
+  "peakConcurrentRequests": 4,
+  "estimatedSpentOrReservedUsd": 0.04926600000000001,
+  "limits": {
+    "concurrent": 4,
+    "rpm": 60,
+    "maxCalls": 30,
+    "retries": 3,
+    "budgetUsd": 1,
+    "inputUsdPerMillion": 1,
+    "outputUsdPerMillion": 5,
+    "reserveUsd": 0.05,
+    "deadlineMs": 180000,
+    "requestTimeoutMs": 30000,
+    "maxOutputTokens": 4096,
+    "retryBaseMs": 1000,
+    "retryMaxDelayMs": 15000,
+    "retryMaxWaitMs": 60000
+  },
+  "tracePath": "<repo-root>/rulefork/out/live-4-C01-haiku/trace.jsonl",
+  "coordination": {
+    "candidates": [
+      {
+        "id": "S1",
+        "quote": "Use the merchandise total after subtracting vouchers to decide shipping.",
+        "reading": "The comparison threshold (5,000 credits) applies to the net amount: merchandise_total minus voucher.",
+        "rationale": "The phrase 'after subtracting vouchers' directly precedes the decision rule, suggesting the threshold is evaluated on the post-voucher amount. This is the straightforward reading.",
+        "claimedBy": 2
+      },
+      {
+        "id": "S2",
+        "quote": "Use the merchandise total after subtracting vouchers to decide shipping.",
+        "reading": "The threshold (5,000 credits) applies to merchandise_total alone; vouchers are subtracted only from the final shipping charge calculation, not from the threshold comparison.",
+        "rationale": "An alternative parsing treats 'after subtracting vouchers' as a temporal or procedural note about order of operations rather than a modifier of the threshold amount. The rule could mean: evaluate threshold on merchandise_total, then if shipping applies, subtract vouchers from the shipping cost.",
+        "claimedBy": 1
+      },
+      {
+        "id": "S3",
+        "quote": "If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits.",
+        "reading": "'That amount' refers to the net amount (merchandise_total minus voucher) established in the prior sentence.",
+        "rationale": "The pronoun 'that' most naturally refers to the immediately preceding noun phrase 'merchandise total after subtracting vouchers,' making this the expected reading."
+      },
+      {
+        "id": "S4",
+        "quote": "If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits.",
+        "reading": "'That amount' refers to merchandise_total before any voucher subtraction, and the phrase 'after subtracting vouchers' was merely a description of a preparatory step, not a redefinition of what is compared.",
+        "rationale": "A less natural but grammatically possible reading treats the prior sentence as describing an intermediate step while 'that amount' reverts to the original merchandise_total."
+      },
+      {
+        "id": "S5",
+        "quote": "Ignore shipping itself when testing the threshold.",
+        "reading": "Do not include the 600-credit shipping fee in the threshold comparison; only use merchandise_total minus voucher.",
+        "rationale": "The most direct reading: when deciding whether merchandise_total minus voucher meets 5,000 credits, do not add or include the shipping charge in that sum."
+      },
+      {
+        "id": "S6",
+        "quote": "Ignore shipping itself when testing the threshold.",
+        "reading": "If a shipping charge has already been applied or estimated elsewhere, exclude it from consideration; this is a clarification that shipping is not part of the input calculation rather than an instruction to subtract it from the threshold.",
+        "rationale": "An alternative emphasizes that shipping is not a component of the decision input, rather than requiring an active removal step. The effect may be identical, but the reading frames it as a constraint on input interpretation rather than a calculation step."
+      }
+    ],
+    "duplicates": [
+      {
+        "reader": 2,
+        "revision": 0,
+        "matches": "I1",
+        "basis": "identical decision table"
+      },
+      {
+        "reader": 1,
+        "revision": 0,
+        "matches": "I1",
+        "basis": "identical decision table"
+      }
+    ],
+    "readers": [
+      {
+        "reader": 0,
+        "status": "accepted",
+        "reason": "Supported reading with a distinct table/output on current probes",
+        "alternativeAttempts": 0
+      },
+      {
+        "reader": 1,
+        "status": "no_alternative",
+        "reason": "The claimed candidate S2 proposes that vouchers are subtracted only from the shipping charge, not from the threshold comparison. This reading is explicitly contradicted by the text. The opening sentence 'Use the merchandise total after subtracting vouchers to decide shipping' unambiguously states that the amount *after subtracting vouchers* is the basis for the decision. The phrase 'to decide shipping' clarifies that this net amount determines whether shipping is 0 or 600 credits. The subsequent pronouns and clauses ('that amount', 'If that amount is at least 5,000 credits') refer back to this established net amount. S2 would require reinterpreting 'after subtracting vouchers' as a mere temporal note about order of operations while the decision rule reverts to using merchandise_total alone—but the text explicitly directs that the voucher-adjusted amount is what is used 'to decide shipping.' There is no textual support for subtracting vouchers only from the output shipping charge (which would be nonsensical: shipping is already a fixed 0 or 600 credits). Candidates S3, S4, S5, and S6 represent variations on pronoun reference or emphasis, but all resolve to the same decision logic as I1 (threshold comparison on net amount, shipping is 0 or 600). S4's claim that 'that amount' reverts to merchandise_total alone contradicts the proximate referent and the opening directive. S6's reading of 'ignore shipping itself' is grammatically permissible but produces identical output to S5 and I1. No candidate reading yields a materially different decision table that is also supported by the explicit text.",
+        "alternativeAttempts": 1
+      },
+      {
+        "reader": 2,
+        "status": "no_alternative",
+        "reason": "The claimed candidate S1 and the existing reading I1 are textually identical. S1 states: 'The comparison threshold (5,000 credits) applies to the net amount: merchandise_total minus voucher.' The existing reading I1 implements exactly this logic: it calculates net = merchandise_total - voucher and compares net >= 5000. The opening sentence 'Use the merchandise total after subtracting vouchers to decide shipping' unambiguously establishes that the operative comparison amount is the post-voucher net. The pronoun 'that amount' in the second sentence refers directly to this defined net amount. S2, S4, and S6 propose readings that contradict explicit wording: S2 claims the threshold applies to merchandise_total alone, which directly conflicts with 'after subtracting vouchers'; S4 claims 'that amount' reverts to merchandise_total despite the immediately preceding definition; S6 merely reframes the same input constraint without changing the calculation. S3 and S5 reinforce the existing reading rather than offer an alternative. The instruction 'Ignore shipping itself when testing the threshold' clarifies that the 600-credit shipping fee is not part of the threshold comparison—only the net merchandise amount is tested. No plausible text-supported reading exists that differs materially from I1 without contradicting explicit policy language.",
+        "alternativeAttempts": 1
+      }
+    ]
+  },
+  "completeness": "complete",
+  "comparison": "no_disagreement_found",
+  "missingWork": [],
+  "providerFailures": [],
+  "models": {
+    "interpreter": "claude-haiku-4-5",
+    "scout": "claude-haiku-4-5",
+    "critic": "claude-haiku-4-5",
+    "hunter": "claude-haiku-4-5",
+    "discovery": "claude-haiku-4-5"
+  }
+}

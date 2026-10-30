@@ -5,6 +5,7 @@ import { basename, resolve } from 'node:path';
 import { analyze } from './app.js';
 import { dataset, publicRule } from './domain.js';
 import { defaultLimits, type Limits } from './runner.js';
+import { roleModelsFromEnv } from './models.js';
 
 export async function main(args = process.argv.slice(2)): Promise<number> {
   if (args.includes('--help') || args.length === 0) {
@@ -14,6 +15,7 @@ Usage: rulefork <rule.txt or fixture id> [--mock | --live] [--out directory]
 Default mode: mock (fixtures only). Live mode requires provider credentials.
 Outputs: report.md, report.json, trace.jsonl. Use a new output directory per run.
 Environment: RULEFORK_PROVIDER=gemini|anthropic, RULEFORK_MODEL, RULEFORK_MODE.
+Role overrides: RULEFORK_MODEL_INTERPRETER, _SCOUT, _CRITIC, _HUNTER, _DISCOVERY.
 See .env.example for concurrency, RPM, retry, timeout, and budget settings.`);
     return 0;
   }
@@ -49,6 +51,7 @@ See .env.example for concurrency, RPM, retry, timeout, and budget settings.`);
     concurrent: 'MAX_CONCURRENT', rpm: 'RPM', maxCalls: 'MAX_CALLS', retries: 'RETRIES', budgetUsd: 'BUDGET_USD',
     inputUsdPerMillion: 'INPUT_USD_PER_MTOK', outputUsdPerMillion: 'OUTPUT_USD_PER_MTOK', reserveUsd: 'RESERVE_USD',
     deadlineMs: 'DEADLINE_MS', requestTimeoutMs: 'REQUEST_TIMEOUT_MS', maxOutputTokens: 'MAX_OUTPUT_TOKENS',
+    retryBaseMs: 'RETRY_BASE_MS', retryMaxDelayMs: 'RETRY_MAX_DELAY_MS', retryMaxWaitMs: 'RETRY_MAX_WAIT_MS',
   };
   const limits = { ...defaultLimits };
   for (const [key, suffix] of Object.entries(envKeys)) {
@@ -57,10 +60,11 @@ See .env.example for concurrency, RPM, retry, timeout, and budget settings.`);
   }
   const report = await analyze({
     rule: fixture ? publicRule(fixture) : { id: basename(source), domain: 'User supplied', policy_text: policy },
-    mode, out, provider, model: process.env.RULEFORK_MODEL || undefined, limits,
+    mode, out, provider, model: process.env.RULEFORK_MODEL || undefined, models: roleModelsFromEnv(process.env), limits,
   });
   console.log(`${mode.toUpperCase()} — ${report.status}: ${report.witnesses.length} disagreements / ${report.checkedInputs} tested inputs`);
   console.log(`Distinct readings: ${report.readings.length}; peak concurrent requests: ${report.peakConcurrentRequests}`);
+  if (report.completeness !== 'complete') console.log(`Coverage: ${report.completeness}; ${report.missingWork.length} missing-work notice(s). Accepted readings and executed witnesses are retained.`);
   console.log(`Report: ${resolve(out, 'report.md')}\nJSON: ${resolve(out, 'report.json')}\nTrace: ${report.tracePath}`);
   if (report.errors.length) console.error(report.errors.join('\n'));
   return report.status === 'incomplete' ? 2 : 0;

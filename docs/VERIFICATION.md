@@ -1,5 +1,23 @@
 # Verification — 30 October 2026
 
+## M3 reliability revision
+
+No live calls, network requests, dependency reinstalls, heavy computation, or commits were made. The existing Mozaik 4.1.0 pin and lockfile are unchanged. The three new `runs/*/summary.json` files summarize supplied historical live artifacts; they are not M3 reruns.
+
+| Command/check | Result |
+| --- | --- |
+| `npm run build` | Exit 0; strict TypeScript build |
+| `npm test` | Exit 0; **66 tests passed**, 0 failed, TCP and real fetch blocked |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run demo -- --out out/m3-mock-A01` | Exit 0; 2 distinct readings, 31 disagreements / 155 inputs, peak 4 mock calls |
+| `NODE_OPTIONS='--require ./scripts/offline.cjs' npm run rulefork -- C01 --mock --out out/m3-mock-C01` | Exit 0; 1 distinct reading, 0 disagreements / 155 inputs, peak 4 mock calls |
+| `npm run trace -- out/m3-mock-A01/trace.jsonl` | Exit 0; 17 completed loops, 24 overlapping pairs, including concurrent interpreters and Scout |
+| `git diff --check` | Exit 0; no whitespace errors |
+| `git diff --exit-code -- docs/prep package.json package-lock.json runs/live-1` | Exit 0; prep, dependency files and original live evidence unchanged |
+
+New tests exercise sanitized error details in trace/JSON/Markdown; recovered failures retained in reports; seconds/date Retry-After; exponential jitter and cumulative wait bounds; freed concurrency slots during retry sleep; full-workflow recovery from transient throttling; retained partial witnesses; a single reviewed reading without false agreement; rejection of unreviewed drafts when the critic fails; all-provider-failure termination; role-model routing and registry validation; and the installed Anthropic Scout schema path. Existing mock fixture, convergence, control, budget and limiter tests remain intact. A timeout classification regression found during development was corrected before the successful final run.
+
+Source inspection plus an offline SDK helper/transport regression supports `maxItems` as the likely historical Scout 400 cause. The original response body is missing, so historical causation and live success remain unverified. [API diagnosis](API_NOTES.md#m3-scout-http-400-diagnosis-offline). Self-review checked the final source and diff; no independent-review claim is made.
+
 ## Convergence revision after live run 1
 
 Environment for this revision: **Node 22.22.3**, TypeScript 5.9.3, Mozaik core 4.1.0. No network/provider calls, installs, heavy computation or commits were performed. The existing lockfile is unchanged. [Live run 1](../runs/live-1/README.md) was a real Gemini run performed before this revision and failed to detect A01's ambiguity; its raw artifacts are unchanged.
