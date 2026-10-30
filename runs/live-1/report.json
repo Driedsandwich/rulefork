@@ -1,0 +1,371 @@
+{
+  "runId": "519194d6-8c5a-4df2-99ae-d8f232b3dd47",
+  "mode": "live",
+  "status": "agreement_on_tested_inputs",
+  "rule": {
+    "id": "A01",
+    "domain": "Shipping",
+    "policy_text": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+    "input_schema": {
+      "additional_fields": false,
+      "fields": {
+        "merchandise_total": {
+          "type": "integer",
+          "description": "Merchandise value before vouchers, in credits.",
+          "minimum": 0
+        },
+        "voucher": {
+          "type": "integer",
+          "description": "Voucher reduction, in credits.",
+          "minimum": 0
+        }
+      },
+      "constraints": [
+        {
+          "op": "le",
+          "args": [
+            {
+              "field": "voucher"
+            },
+            {
+              "field": "merchandise_total"
+            }
+          ]
+        }
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "fields": {
+        "shipping": {
+          "type": "number",
+          "description": "Shipping charge in credits."
+        }
+      }
+    }
+  },
+  "schemaAssumptions": [],
+  "readings": [
+    {
+      "id": "I1",
+      "name": "Shipping Policy Evaluation",
+      "interpretation": "Shipping is determined by whether the merchandise total is 5,000 credits or more. Vouchers reduce the amount payable for merchandise, but the policy specifies that the shipping threshold depends directly on the merchandise total before vouchers (merchandise_total), as the text states 'Shipping is free on orders of 5,000 credits or more' and separately notes that 'Vouchers reduce the amount payable for merchandise' without altering the threshold definition.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "field": "merchandise_total"
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more.",
+          "explanation": "Establishes that if the merchandise total is greater than or equal to 5,000 credits, the shipping charge is 0."
+        },
+        {
+          "row": 1,
+          "quote": "Otherwise, shipping costs 600 credits.",
+          "explanation": "Serves as the fallback rule when the merchandise total is less than 5,000 credits."
+        }
+      ]
+    },
+    {
+      "id": "I2",
+      "name": "Shipping Policy Evaluation",
+      "interpretation": "Shipping is free if the merchandise total before vouchers is 5,000 credits or more. Otherwise, shipping costs 600 credits. The mention of vouchers reducing the amount payable for merchandise clarifies that the merchandise total refers to the base merchandise value rather than the post-voucher total.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "field": "merchandise_total"
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more.",
+          "explanation": "Establishes the condition where shipping is 0 credits when merchandise_total is greater than or equal to 5000."
+        },
+        {
+          "row": 1,
+          "quote": "Otherwise, shipping costs 600 credits.",
+          "explanation": "Provides the fallback shipping charge of 600 credits when the order total is below 5000 credits."
+        }
+      ]
+    },
+    {
+      "id": "I3",
+      "name": "A01_Shipping",
+      "interpretation": "Shipping is determined by evaluating the merchandise total before vouchers against the 5,000 credit threshold. Vouchers reduce merchandise value for payment but do not change the shipping threshold determination.",
+      "decision_table": {
+        "hit_policy": "FIRST",
+        "rows": [
+          {
+            "when": {
+              "op": "ge",
+              "args": [
+                {
+                  "field": "merchandise_total"
+                },
+                5000
+              ]
+            },
+            "result": {
+              "shipping": 0
+            }
+          },
+          {
+            "when": true,
+            "result": {
+              "shipping": 600
+            }
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "row": 0,
+          "quote": "Shipping is free on orders of 5,000 credits or more.",
+          "explanation": "Defines the condition where merchandise total is greater than or equal to 5,000 credits, resulting in zero shipping charges."
+        },
+        {
+          "row": 1,
+          "quote": "Otherwise, shipping costs 600 credits.",
+          "explanation": "Fallback condition for orders below 5,000 credits, setting shipping to 600 credits."
+        }
+      ]
+    }
+  ],
+  "checkedInputs": 159,
+  "candidateInputs": 159,
+  "rejectedInputs": 0,
+  "witnesses": [],
+  "critiques": [
+    {
+      "reader": 1,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "Shipping is free on orders of 5,000 credits or more.",
+        "Otherwise, shipping costs 600 credits."
+      ]
+    },
+    {
+      "reader": 0,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "The policy text explicitly states that shipping is free on orders of 5,000 credits or more, and otherwise costs 600 credits.",
+        "The interpretation correctly adheres to the policy and input schema by applying the threshold directly to the merchandise total before vouchers."
+      ]
+    },
+    {
+      "reader": 2,
+      "revision": 0,
+      "supported": true,
+      "reasons": [
+        "The policy states that shipping is free on orders of 5,000 credits or more and otherwise costs 600 credits. The quotes accurately match the threshold condition and the fallback rule."
+      ]
+    }
+  ],
+  "errors": [],
+  "tasks": [
+    {
+      "taskId": "Interpreter-1/interpret/1",
+      "agent": "Interpreter-1",
+      "contextId": "a5913707-1ba5-403b-9061-d8d5079bdd3d",
+      "loopId": "e689da7a-4278-4b64-ad88-719954e25f99",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:41.638Z",
+      "endedAt": "2026-10-30T09:36:43.621Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1180,
+        "outputTokens": 314,
+        "totalTokens": 1494
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.00275,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-2/interpret/2",
+      "agent": "Interpreter-2",
+      "contextId": "885f9ac7-6208-4441-ae95-3d1963bfcdf0",
+      "loopId": "4f160e3b-7387-4947-9095-19a49507bf20",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:41.639Z",
+      "endedAt": "2026-10-30T09:36:43.411Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1184,
+        "outputTokens": 283,
+        "totalTokens": 1467
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.002599,
+      "attempts": 1
+    },
+    {
+      "taskId": "Interpreter-3/interpret/3",
+      "agent": "Interpreter-3",
+      "contextId": "54df105e-d4b2-47e5-8a36-3ba3bff2427b",
+      "loopId": "c46c8c70-ab5e-4988-a383-aee3e4251e86",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:41.639Z",
+      "endedAt": "2026-10-30T09:36:43.721Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1184,
+        "outputTokens": 261,
+        "totalTokens": 1445
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.002489,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/4",
+      "agent": "Counterexample-hunter",
+      "contextId": "fc787867-b522-4ad5-a470-3623b44043e8",
+      "loopId": "cab71030-4923-4e3d-965d-efc471ba7d97",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:41.641Z",
+      "endedAt": "2026-10-30T09:36:43.474Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1056,
+        "outputTokens": 238,
+        "totalTokens": 1294
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.002246,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/5",
+      "agent": "Evidence-critic",
+      "contextId": "ee42a1c4-b316-4fda-a86e-9064f7dea08c",
+      "loopId": "d848ef22-4cfa-4670-8b1f-1485b0b2c673",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:43.412Z",
+      "endedAt": "2026-10-30T09:36:44.485Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1283,
+        "outputTokens": 52,
+        "totalTokens": 1335
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.001543,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/6",
+      "agent": "Evidence-critic",
+      "contextId": "e8288c65-b3e0-4d00-8f0f-9d2c719fcbd5",
+      "loopId": "7cc7c674-3021-42a1-ab9d-f7fcf0a6b4a9",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:43.622Z",
+      "endedAt": "2026-10-30T09:36:44.525Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1314,
+        "outputTokens": 63,
+        "totalTokens": 1377
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.001629,
+      "attempts": 1
+    },
+    {
+      "taskId": "Evidence-critic/critic/7",
+      "agent": "Evidence-critic",
+      "contextId": "8994103d-0b27-426f-bb0a-06122b1069bb",
+      "loopId": "3ed92c34-706c-4732-b057-01a04a0eeb8a",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:43.722Z",
+      "endedAt": "2026-10-30T09:36:44.851Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1261,
+        "outputTokens": 49,
+        "totalTokens": 1310
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.001506,
+      "attempts": 1
+    },
+    {
+      "taskId": "Counterexample-hunter/hunt/8",
+      "agent": "Counterexample-hunter",
+      "contextId": "885dc675-1912-46c9-9002-3cf114998b80",
+      "loopId": "558d96c9-f3fc-4153-8e86-5aebab51e9f0",
+      "model": "gemini-3.5-flash-lite",
+      "startedAt": "2026-10-30T09:36:44.854Z",
+      "endedAt": "2026-10-30T09:36:46.273Z",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1745,
+        "outputTokens": 252,
+        "totalTokens": 1997
+      },
+      "usageComplete": true,
+      "estimatedCostUsd": 0.003005,
+      "attempts": 1
+    }
+  ],
+  "peakConcurrentRequests": 4,
+  "estimatedSpentOrReservedUsd": 0.017767000000000012,
+  "limits": {
+    "concurrent": 4,
+    "rpm": 60,
+    "maxCalls": 30,
+    "retries": 1,
+    "budgetUsd": 1,
+    "inputUsdPerMillion": 1,
+    "outputUsdPerMillion": 5,
+    "reserveUsd": 0.05,
+    "deadlineMs": 180000,
+    "requestTimeoutMs": 30000,
+    "maxOutputTokens": 4096
+  },
+  "tracePath": "<repo-root>/rulefork/out/live-first/trace.jsonl"
+}
