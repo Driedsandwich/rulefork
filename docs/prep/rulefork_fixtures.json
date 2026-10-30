@@ -1,0 +1,2819 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "rulefork-evidence-fictional-v1",
+  "language": "en",
+  "title": "RuleFork Evidence — Fictional Business-Rule Fixtures",
+  "purpose": "Pre-event test and demo material only; no agent system or product implementation is included.",
+  "fictionality": "All policies, circumstances, amounts, and dates are invented. No real company, person, or brand is represented.",
+  "counts": {
+    "total": 15,
+    "ambiguous": 12,
+    "unambiguous_controls": 3
+  },
+  "scope": "15 total rules: 12 intentionally ambiguous policies and 3 explicitly unambiguous controls. Ambiguity is assessed only within the stated input domain and shared conventions.",
+  "provenance": {
+    "policy_authorship": "Synthetic, manually authored fixture policies.",
+    "readings_authorship": "Curated plausible alternatives, not outputs from independent agents.",
+    "verification": "Expected outputs were checked by evaluating every decision table on every supplied case with exact rational arithmetic."
+  },
+  "shared_conventions": [
+    "Treat each policy as the complete policy for the stated decision, subject only to these shared conventions and its input schema. Do not import unstated laws, industry practices, discounts, fees, or exceptions.",
+    "All listed input fields are required. Inputs must satisfy field types, bounds, enumerations, and all constraints. Invalid inputs are outside this fixture set and are not evidence of ambiguity.",
+    "All monetary amounts use fictional credits. Monetary outputs have at most two decimal places and use round-half-up at the final output only; use exact decimal or rational arithmetic.",
+    "Date-times use UTC and the Gregorian calendar. Calendar days are UTC dates. No local-time, daylight-saving, holiday, tax, or delivery-location rule applies.",
+    "Unless the policy explicitly raises a timing question, facts in the input are already established; do not reinterpret or infer the inputs separately for different readings.",
+    "For A03 all applications are timely and the application-to-session interval is less than a year; residency is unchanged. For A04 session values are equal. For A08 all listed items are eligible and final paid amounts are already known.",
+    "For A11 the input supplies the factual previous renewal day and the length of the immediately following month. Fixtures use valid non-leap-year January-to-February-to-March histories; the task is only the next renewal day.",
+    "Whole-day overdue values in A09 are supplied at exact day boundaries. Partial overdue days are outside its scope.",
+    "The alternatives are plausible candidates, not an exhaustive list and not a claim about the author’s intended policy. Do not resolve an ambiguity by silently choosing a convention that the policy leaves open."
+  ],
+  "expression_language": {
+    "expression_forms": {
+      "literal": "JSON number, Boolean, string, or array.",
+      "field_reference": {
+        "field": "input_field_name"
+      },
+      "operation": {
+        "op": "operator_name",
+        "args": [
+          "expression",
+          "expression"
+        ]
+      }
+    },
+    "evaluation": "Recursively evaluate expressions against one unchanged input object. Numbers represent exact decimal values. Booleans are not numbers. Evaluate result fields to form the output object.",
+    "table_semantics": "Read rows in order. Evaluate each when expression as Boolean; select the first true row. Evaluate its result object. Later true rows are ignored. Every table has a final literal-true fallback or one literal-true row.",
+    "operators": {
+      "and": "Two or more Boolean arguments; true only if all are true.",
+      "ge": "Two numeric arguments; greater than or equal.",
+      "le": "Two numeric arguments; less than or equal.",
+      "add": "Two or more numeric arguments; their sum.",
+      "sub": "Two numeric arguments; first minus second.",
+      "mul": "Two or more numeric arguments; their product.",
+      "div": "Two numeric arguments; exact division, with nonzero divisor.",
+      "min": "Two or more numeric arguments; smallest value.",
+      "max": "Two or more numeric arguments; largest value.",
+      "floor": "One numeric argument; greatest integer no greater than it.",
+      "round_half_up": "Arguments: nonnegative number, integer decimal places (0 or 2 here). Round to the nearest decimal quantum; ties go upward. Do not round intermediate expressions.",
+      "sum": "One numeric-array argument; sum its elements.",
+      "sum_floor_div": "Arguments: numeric array, positive divisor. Sum floor(element / divisor) over all elements.",
+      "elapsed_hours": "Arguments: later UTC timestamp, earlier UTC timestamp. Return exact elapsed seconds divided by 3600.",
+      "calendar_days": "Arguments: later UTC timestamp, earlier UTC timestamp. Return the difference between their UTC calendar dates, in whole days."
+    },
+    "constraints": "Input constraints are Boolean expressions in the same language and must all evaluate to true."
+  },
+  "evaluation_contract": {
+    "agent_input_allowlist": [
+      "id",
+      "domain",
+      "policy_text",
+      "input_schema",
+      "output_schema"
+    ],
+    "also_supply": "All shared_conventions; provide expression_language as an output format specification if agents must return these tables.",
+    "keep_hidden": [
+      "classification",
+      "title",
+      "ambiguity",
+      "ambiguity_tags",
+      "readings",
+      "disagreement_cases",
+      "agreement_cases",
+      "resolution_question",
+      "control_reason",
+      "paired_ambiguous_rule",
+      "counts"
+    ],
+    "ambiguous_success": "Return at least two policy-grounded, operationally distinct readings and a valid common input where executing them yields different output objects.",
+    "control_success": "Return no unresolved ambiguity and no incompatible invented alternative; one deterministic decision rule is sufficient.",
+    "semantic_comparison": "Compare evaluated outputs and policy grounding, not reading IDs, row wording, ordering of alternatives, or an exact number of alternatives.",
+    "agreement_case_meaning": "For ambiguous fixtures, every listed reading gives the same output. For controls, agreement_cases are ordinary reference cases for the sole reading.",
+    "unsupported_claims": "A prose assertion that two readings differ is insufficient: run both tables on the same valid input. A running table can still misread the policy; execution checks outcomes, not linguistic plausibility."
+  },
+  "fixtures": [
+    {
+      "id": "A01",
+      "classification": "ambiguous",
+      "domain": "Shipping",
+      "title": "Free-shipping threshold",
+      "policy_text": "Shipping is free on orders of 5,000 credits or more. Otherwise, shipping costs 600 credits. Vouchers reduce the amount payable for merchandise.",
+      "ambiguity": {
+        "summary": "The threshold does not say whether an order is valued before or after vouchers.",
+        "span": "orders of 5,000 credits or more"
+      },
+      "ambiguity_tags": [
+        "threshold_basis"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "merchandise_total": {
+            "type": "integer",
+            "description": "Merchandise value before vouchers, in credits.",
+            "minimum": 0
+          },
+          "voucher": {
+            "type": "integer",
+            "description": "Voucher reduction, in credits.",
+            "minimum": 0
+          }
+        },
+        "constraints": [
+          {
+            "op": "le",
+            "args": [
+              {
+                "field": "voucher"
+              },
+              {
+                "field": "merchandise_total"
+              }
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "shipping": {
+            "type": "number",
+            "description": "Shipping charge in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Before vouchers",
+          "interpretation": "Use the merchandise value before vouchers.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "ge",
+                  "args": [
+                    {
+                      "field": "merchandise_total"
+                    },
+                    5000
+                  ]
+                },
+                "result": {
+                  "shipping": 0
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "shipping": 600
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "After vouchers",
+          "interpretation": "Use the merchandise value after vouchers.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "ge",
+                  "args": [
+                    {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "field": "merchandise_total"
+                        },
+                        {
+                          "field": "voucher"
+                        }
+                      ]
+                    },
+                    5000
+                  ]
+                },
+                "result": {
+                  "shipping": 0
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "shipping": 600
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "merchandise_total": 5000,
+            "voucher": 600
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 0
+            },
+            "R2": {
+              "shipping": 600
+            }
+          },
+          "why": "The voucher moves the order below the threshold."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "merchandise_total": 5500,
+            "voucher": 501
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 0
+            },
+            "R2": {
+              "shipping": 600
+            }
+          },
+          "why": "The amount after vouchers is one credit below the threshold."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "merchandise_total": 5500,
+            "voucher": 500
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 0
+            },
+            "R2": {
+              "shipping": 0
+            }
+          },
+          "why": "Both bases reach the inclusive threshold."
+        }
+      ],
+      "resolution_question": "Is the free-shipping threshold tested before or after vouchers?"
+    },
+    {
+      "id": "A02",
+      "classification": "ambiguous",
+      "domain": "Retail discounts",
+      "title": "Member sale discount",
+      "policy_text": "Members receive 10% off. Sale items are 20% off.",
+      "ambiguity": {
+        "summary": "The policy does not specify how the two discounts interact when both apply.",
+        "span": "Members receive 10% off. Sale items are 20% off."
+      },
+      "ambiguity_tags": [
+        "discount_stacking"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "list_price": {
+            "type": "integer",
+            "description": "Price before either discount, in credits.",
+            "minimum": 0
+          },
+          "member": {
+            "type": "boolean",
+            "description": "Whether the buyer is a member."
+          },
+          "sale_item": {
+            "type": "boolean",
+            "description": "Whether the item is in the sale."
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "payable": {
+            "type": "number",
+            "description": "Final merchandise amount payable, in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Add percentages",
+          "interpretation": "Subtract both percentages of the list price.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "and",
+                  "args": [
+                    {
+                      "field": "member"
+                    },
+                    {
+                      "field": "sale_item"
+                    }
+                  ]
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.7
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "member"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.9
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "sale_item"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "payable": {
+                    "field": "list_price"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Apply sequentially",
+          "interpretation": "Apply 20% off, then 10% off the reduced price; round only the final amount.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "and",
+                  "args": [
+                    {
+                      "field": "member"
+                    },
+                    {
+                      "field": "sale_item"
+                    }
+                  ]
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.72
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "member"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.9
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "sale_item"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "payable": {
+                    "field": "list_price"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R3",
+          "name": "Best discount only",
+          "interpretation": "Use the larger applicable discount.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "and",
+                  "args": [
+                    {
+                      "field": "member"
+                    },
+                    {
+                      "field": "sale_item"
+                    }
+                  ]
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "member"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.9
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "sale_item"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "payable": {
+                    "field": "list_price"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "list_price": 10000,
+            "member": true,
+            "sale_item": true
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 7000
+            },
+            "R2": {
+              "payable": 7200
+            },
+            "R3": {
+              "payable": 8000
+            }
+          },
+          "why": "Both discounts apply to the same item."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "list_price": 101,
+            "member": true,
+            "sale_item": true
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 70.7
+            },
+            "R2": {
+              "payable": 72.72
+            },
+            "R3": {
+              "payable": 80.8
+            }
+          },
+          "why": "The same overlap at a smaller price also exercises decimal outputs."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "list_price": 10000,
+            "member": true,
+            "sale_item": false
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 9000
+            },
+            "R2": {
+              "payable": 9000
+            },
+            "R3": {
+              "payable": 9000
+            }
+          },
+          "why": "Only the member discount applies."
+        }
+      ],
+      "resolution_question": "Are overlapping discounts additive, sequential, or mutually exclusive?"
+    },
+    {
+      "id": "A03",
+      "classification": "ambiguous",
+      "domain": "Community program eligibility",
+      "title": "Age at qualification",
+      "policy_text": "Residents aged 18 to 25 are eligible for the workshop. Apply before the first session.",
+      "ambiguity": {
+        "summary": "The age range has no assessment date: application or first session.",
+        "span": "Residents aged 18 to 25"
+      },
+      "ambiguity_tags": [
+        "assessment_time"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "resident": {
+            "type": "boolean",
+            "description": "Resident throughout the application-to-session interval."
+          },
+          "age_at_application": {
+            "type": "integer",
+            "description": "Completed years of age when applying.",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "age_at_first_session": {
+            "type": "integer",
+            "description": "Completed years of age on the first session date.",
+            "minimum": 0,
+            "maximum": 120
+          }
+        },
+        "constraints": [
+          {
+            "op": "ge",
+            "args": [
+              {
+                "field": "age_at_first_session"
+              },
+              {
+                "field": "age_at_application"
+              }
+            ]
+          },
+          {
+            "op": "le",
+            "args": [
+              {
+                "op": "sub",
+                "args": [
+                  {
+                    "field": "age_at_first_session"
+                  },
+                  {
+                    "field": "age_at_application"
+                  }
+                ]
+              },
+              1
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "eligible": {
+            "type": "boolean",
+            "description": "Eligibility for the workshop."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "At application",
+          "interpretation": "Assess the inclusive age range when the application is submitted.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "eligible": {
+                    "op": "and",
+                    "args": [
+                      {
+                        "field": "resident"
+                      },
+                      {
+                        "op": "ge",
+                        "args": [
+                          {
+                            "field": "age_at_application"
+                          },
+                          18
+                        ]
+                      },
+                      {
+                        "op": "le",
+                        "args": [
+                          {
+                            "field": "age_at_application"
+                          },
+                          25
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "At first session",
+          "interpretation": "Assess the inclusive age range on the first session date.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "eligible": {
+                    "op": "and",
+                    "args": [
+                      {
+                        "field": "resident"
+                      },
+                      {
+                        "op": "ge",
+                        "args": [
+                          {
+                            "field": "age_at_first_session"
+                          },
+                          18
+                        ]
+                      },
+                      {
+                        "op": "le",
+                        "args": [
+                          {
+                            "field": "age_at_first_session"
+                          },
+                          25
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "resident": true,
+            "age_at_application": 17,
+            "age_at_first_session": 18
+          },
+          "expected_by_reading": {
+            "R1": {
+              "eligible": false
+            },
+            "R2": {
+              "eligible": true
+            }
+          },
+          "why": "The applicant turns 18 before the session."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "resident": true,
+            "age_at_application": 25,
+            "age_at_first_session": 26
+          },
+          "expected_by_reading": {
+            "R1": {
+              "eligible": true
+            },
+            "R2": {
+              "eligible": false
+            }
+          },
+          "why": "The applicant turns 26 before the session."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "resident": true,
+            "age_at_application": 20,
+            "age_at_first_session": 20
+          },
+          "expected_by_reading": {
+            "R1": {
+              "eligible": true
+            },
+            "R2": {
+              "eligible": true
+            }
+          },
+          "why": "The applicant is in range on both dates."
+        }
+      ],
+      "resolution_question": "On which date must the applicant be aged 18 through 25?"
+    },
+    {
+      "id": "A04",
+      "classification": "ambiguous",
+      "domain": "Course refunds",
+      "title": "Cancellation-fee base",
+      "policy_text": "If you cancel a course, we refund the unused sessions, less a 10% cancellation fee. All sessions have the same price, and the refund cannot be negative.",
+      "ambiguity": {
+        "summary": "The percentage fee could be based on the unused-session value or the original course price.",
+        "span": "less a 10% cancellation fee"
+      },
+      "ambiguity_tags": [
+        "percentage_base"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "course_price": {
+            "type": "integer",
+            "description": "Total course price, in credits.",
+            "minimum": 1
+          },
+          "total_sessions": {
+            "type": "integer",
+            "description": "Number of equal-priced sessions bought.",
+            "minimum": 1
+          },
+          "unused_sessions": {
+            "type": "integer",
+            "description": "Number of sessions unused at cancellation.",
+            "minimum": 0
+          }
+        },
+        "constraints": [
+          {
+            "op": "le",
+            "args": [
+              {
+                "field": "unused_sessions"
+              },
+              {
+                "field": "total_sessions"
+              }
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "refund": {
+            "type": "number",
+            "description": "Refund in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Fee on unused value",
+          "interpretation": "Deduct 10% of the unused-session value.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "refund": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "mul",
+                            "args": [
+                              {
+                                "field": "course_price"
+                              },
+                              {
+                                "op": "div",
+                                "args": [
+                                  {
+                                    "field": "unused_sessions"
+                                  },
+                                  {
+                                    "field": "total_sessions"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          0.9
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Fee on original price",
+          "interpretation": "Deduct 10% of the original course price, with a zero floor.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "refund": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "max",
+                        "args": [
+                          0,
+                          {
+                            "op": "sub",
+                            "args": [
+                              {
+                                "op": "mul",
+                                "args": [
+                                  {
+                                    "field": "course_price"
+                                  },
+                                  {
+                                    "op": "div",
+                                    "args": [
+                                      {
+                                        "field": "unused_sessions"
+                                      },
+                                      {
+                                        "field": "total_sessions"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "mul",
+                                "args": [
+                                  {
+                                    "field": "course_price"
+                                  },
+                                  0.1
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "course_price": 10000,
+            "total_sessions": 10,
+            "unused_sessions": 5
+          },
+          "expected_by_reading": {
+            "R1": {
+              "refund": 4500
+            },
+            "R2": {
+              "refund": 4000
+            }
+          },
+          "why": "Half of the sessions remain unused."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "course_price": 10000,
+            "total_sessions": 20,
+            "unused_sessions": 1
+          },
+          "expected_by_reading": {
+            "R1": {
+              "refund": 450
+            },
+            "R2": {
+              "refund": 0
+            }
+          },
+          "why": "The original-price fee exceeds the unused value."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "course_price": 10000,
+            "total_sessions": 10,
+            "unused_sessions": 10
+          },
+          "expected_by_reading": {
+            "R1": {
+              "refund": 9000
+            },
+            "R2": {
+              "refund": 9000
+            }
+          },
+          "why": "The unused value equals the original price."
+        }
+      ],
+      "resolution_question": "Is the cancellation fee 10% of the original price or of the unused-session value?"
+    },
+    {
+      "id": "A05",
+      "classification": "ambiguous",
+      "domain": "Appointment scheduling",
+      "title": "Two days to reschedule",
+      "policy_text": "Appointments may be rescheduled at least two days before the appointment.",
+      "ambiguity": {
+        "summary": "Two days may mean two calendar-date boundaries or a full 48-hour interval.",
+        "span": "at least two days before"
+      },
+      "ambiguity_tags": [
+        "calendar_vs_elapsed"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "request_at": {
+            "type": "utc_datetime",
+            "description": "Time the rescheduling request is received; YYYY-MM-DDTHH:MM:SSZ."
+          },
+          "appointment_at": {
+            "type": "utc_datetime",
+            "description": "Scheduled appointment time; YYYY-MM-DDTHH:MM:SSZ."
+          }
+        },
+        "constraints": [
+          {
+            "op": "ge",
+            "args": [
+              {
+                "op": "elapsed_hours",
+                "args": [
+                  {
+                    "field": "appointment_at"
+                  },
+                  {
+                    "field": "request_at"
+                  }
+                ]
+              },
+              0
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "reschedule_allowed": {
+            "type": "boolean",
+            "description": "Whether the rescheduling request is allowed."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Calendar dates",
+          "interpretation": "Accept when the appointment date is at least two UTC dates after the request date.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "reschedule_allowed": {
+                    "op": "ge",
+                    "args": [
+                      {
+                        "op": "calendar_days",
+                        "args": [
+                          {
+                            "field": "appointment_at"
+                          },
+                          {
+                            "field": "request_at"
+                          }
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Elapsed time",
+          "interpretation": "Accept when at least 48 hours remain.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "reschedule_allowed": {
+                    "op": "ge",
+                    "args": [
+                      {
+                        "op": "elapsed_hours",
+                        "args": [
+                          {
+                            "field": "appointment_at"
+                          },
+                          {
+                            "field": "request_at"
+                          }
+                        ]
+                      },
+                      48
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "request_at": "2027-04-08T18:00:00Z",
+            "appointment_at": "2027-04-10T09:00:00Z"
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reschedule_allowed": true
+            },
+            "R2": {
+              "reschedule_allowed": false
+            }
+          },
+          "why": "Two calendar dates but only 39 hours remain."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "request_at": "2027-04-08T23:59:00Z",
+            "appointment_at": "2027-04-10T00:00:00Z"
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reschedule_allowed": true
+            },
+            "R2": {
+              "reschedule_allowed": false
+            }
+          },
+          "why": "Two calendar dates but only 24 hours and one minute remain."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "request_at": "2027-04-08T09:00:00Z",
+            "appointment_at": "2027-04-10T09:00:00Z"
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reschedule_allowed": true
+            },
+            "R2": {
+              "reschedule_allowed": true
+            }
+          },
+          "why": "Exactly 48 hours and two calendar dates remain."
+        }
+      ],
+      "resolution_question": "Does two days mean 48 elapsed hours or a difference of two calendar dates?"
+    },
+    {
+      "id": "A06",
+      "classification": "ambiguous",
+      "domain": "Access control",
+      "title": "Managers and restricted exports",
+      "policy_text": "Administrators may export any report. Restricted reports may be exported only by administrators. Project managers may export all reports in their own projects. Other exports are denied.",
+      "ambiguity": {
+        "summary": "The own-project permission overlaps the administrator-only restriction without an explicit precedence rule.",
+        "span": "Restricted reports may be exported only by administrators. Project managers may export all reports in their own projects."
+      },
+      "ambiguity_tags": [
+        "exception_precedence"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "administrator": {
+            "type": "boolean",
+            "description": "Whether the user is an administrator."
+          },
+          "manager_of_project": {
+            "type": "boolean",
+            "description": "Whether the user manages the report’s project."
+          },
+          "restricted": {
+            "type": "boolean",
+            "description": "Whether the report is restricted."
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "export_allowed": {
+            "type": "boolean",
+            "description": "Whether export is allowed."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Restriction wins",
+          "interpretation": "The administrator-only restriction overrides the manager permission.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "field": "administrator"
+                },
+                "result": {
+                  "export_allowed": true
+                }
+              },
+              {
+                "when": {
+                  "field": "restricted"
+                },
+                "result": {
+                  "export_allowed": false
+                }
+              },
+              {
+                "when": {
+                  "field": "manager_of_project"
+                },
+                "result": {
+                  "export_allowed": true
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "export_allowed": false
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Manager exception",
+          "interpretation": "The manager clause is a specific exception for reports in the manager’s own project.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "field": "administrator"
+                },
+                "result": {
+                  "export_allowed": true
+                }
+              },
+              {
+                "when": {
+                  "field": "manager_of_project"
+                },
+                "result": {
+                  "export_allowed": true
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "export_allowed": false
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "administrator": false,
+            "manager_of_project": true,
+            "restricted": true
+          },
+          "expected_by_reading": {
+            "R1": {
+              "export_allowed": false
+            },
+            "R2": {
+              "export_allowed": true
+            }
+          },
+          "why": "The report is both restricted and in the manager’s own project."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "administrator": false,
+            "manager_of_project": true,
+            "restricted": false
+          },
+          "expected_by_reading": {
+            "R1": {
+              "export_allowed": true
+            },
+            "R2": {
+              "export_allowed": true
+            }
+          },
+          "why": "The restriction does not apply."
+        }
+      ],
+      "resolution_question": "Does the manager permission override the restricted-report rule?"
+    },
+    {
+      "id": "A07",
+      "classification": "ambiguous",
+      "domain": "Printing prices",
+      "title": "Volume rate",
+      "policy_text": "Print pricing has two tiers: up to 10 prints at 5 credits per print; above 10 prints at 4 credits per print.",
+      "ambiguity": {
+        "summary": "The lower tier rate could apply to every print in a larger order or only to prints beyond the first ten.",
+        "span": "up to 10 prints at 5 credits per print; above 10 prints at 4 credits per print"
+      },
+      "ambiguity_tags": [
+        "tier_scope"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "units": {
+            "type": "integer",
+            "description": "Number of prints ordered.",
+            "minimum": 0
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "charge": {
+            "type": "number",
+            "description": "Total print charge, in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Whole-order rate",
+          "interpretation": "Use the order size to choose one rate for every print.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "le",
+                  "args": [
+                    {
+                      "field": "units"
+                    },
+                    10
+                  ]
+                },
+                "result": {
+                  "charge": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "field": "units"
+                      },
+                      5
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "charge": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "field": "units"
+                      },
+                      4
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Marginal tiers",
+          "interpretation": "Charge the first ten at 5 credits and additional prints at 4 credits.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "le",
+                  "args": [
+                    {
+                      "field": "units"
+                    },
+                    10
+                  ]
+                },
+                "result": {
+                  "charge": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "field": "units"
+                      },
+                      5
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "charge": {
+                    "op": "add",
+                    "args": [
+                      50,
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "sub",
+                            "args": [
+                              {
+                                "field": "units"
+                              },
+                              10
+                            ]
+                          },
+                          4
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "units": 11
+          },
+          "expected_by_reading": {
+            "R1": {
+              "charge": 44
+            },
+            "R2": {
+              "charge": 54
+            }
+          },
+          "why": "The first order size above the threshold."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "units": 20
+          },
+          "expected_by_reading": {
+            "R1": {
+              "charge": 80
+            },
+            "R2": {
+              "charge": 90
+            }
+          },
+          "why": "A larger order keeps the difference visible."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "units": 10
+          },
+          "expected_by_reading": {
+            "R1": {
+              "charge": 50
+            },
+            "R2": {
+              "charge": 50
+            }
+          },
+          "why": "Exactly ten prints use only the first rate."
+        }
+      ],
+      "resolution_question": "Does the 4-credit rate apply to the whole order or only prints beyond ten?"
+    },
+    {
+      "id": "A08",
+      "classification": "ambiguous",
+      "domain": "Loyalty rewards",
+      "title": "Points for eligible items",
+      "policy_text": "Earn one point for every 10 credits spent on eligible items in a purchase. Only whole points are awarded.",
+      "ambiguity": {
+        "summary": "Whole-point rounding could occur once for the purchase or separately for each item.",
+        "span": "for every 10 credits spent on eligible items in a purchase"
+      },
+      "ambiguity_tags": [
+        "rounding_scope"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "eligible_item_amounts": {
+            "type": "array",
+            "description": "Final paid amounts for individual eligible items, in credits. Each element is one item, not a grouped quantity.",
+            "min_items": 1,
+            "max_items": 20,
+            "items": {
+              "type": "integer",
+              "description": "Paid amount for one item.",
+              "minimum": 0
+            }
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "points": {
+            "type": "integer",
+            "description": "Whole loyalty points awarded."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Purchase total",
+          "interpretation": "Sum eligible spending, divide by ten, then discard the fraction.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "points": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "sum",
+                            "args": [
+                              {
+                                "field": "eligible_item_amounts"
+                              }
+                            ]
+                          },
+                          10
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Per item",
+          "interpretation": "For each item, divide by ten and discard the fraction, then sum the points.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "points": {
+                    "op": "sum_floor_div",
+                    "args": [
+                      {
+                        "field": "eligible_item_amounts"
+                      },
+                      10
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "eligible_item_amounts": [
+              6,
+              6
+            ]
+          },
+          "expected_by_reading": {
+            "R1": {
+              "points": 1
+            },
+            "R2": {
+              "points": 0
+            }
+          },
+          "why": "Neither item reaches ten credits by itself."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "eligible_item_amounts": [
+              19,
+              19
+            ]
+          },
+          "expected_by_reading": {
+            "R1": {
+              "points": 3
+            },
+            "R2": {
+              "points": 2
+            }
+          },
+          "why": "Fractional remainders combine into another point."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "eligible_item_amounts": [
+              10,
+              20
+            ]
+          },
+          "expected_by_reading": {
+            "R1": {
+              "points": 3
+            },
+            "R2": {
+              "points": 3
+            }
+          },
+          "why": "Every item amount is a multiple of ten."
+        }
+      ],
+      "resolution_question": "Are points rounded down per item or once on the total eligible purchase?"
+    },
+    {
+      "id": "A09",
+      "classification": "ambiguous",
+      "domain": "Invoice late fees",
+      "title": "Grace-period fee",
+      "policy_text": "Invoices have a three-day grace period. After that, a late fee of 2 credits per overdue day applies.",
+      "ambiguity": {
+        "summary": "Once the grace period ends, fees may include the grace days or only the days after them.",
+        "span": "After that, a late fee of 2 credits per overdue day applies"
+      },
+      "ambiguity_tags": [
+        "grace_period_scope"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "days_overdue": {
+            "type": "integer",
+            "description": "Number of full days past the due time, assessed at a whole-day boundary.",
+            "minimum": 0
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "late_fee": {
+            "type": "number",
+            "description": "Late fee in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Retroactive fee",
+          "interpretation": "No fee through day three; from day four, charge for all overdue days.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "le",
+                  "args": [
+                    {
+                      "field": "days_overdue"
+                    },
+                    3
+                  ]
+                },
+                "result": {
+                  "late_fee": 0
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "late_fee": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "field": "days_overdue"
+                      },
+                      2
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Charge after grace",
+          "interpretation": "Charge only for overdue days beyond the first three.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "le",
+                  "args": [
+                    {
+                      "field": "days_overdue"
+                    },
+                    3
+                  ]
+                },
+                "result": {
+                  "late_fee": 0
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "late_fee": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "op": "sub",
+                        "args": [
+                          {
+                            "field": "days_overdue"
+                          },
+                          3
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "days_overdue": 4
+          },
+          "expected_by_reading": {
+            "R1": {
+              "late_fee": 8
+            },
+            "R2": {
+              "late_fee": 2
+            }
+          },
+          "why": "The first full day after the grace period."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "days_overdue": 7
+          },
+          "expected_by_reading": {
+            "R1": {
+              "late_fee": 14
+            },
+            "R2": {
+              "late_fee": 8
+            }
+          },
+          "why": "The fee differs by the three grace days."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "days_overdue": 3
+          },
+          "expected_by_reading": {
+            "R1": {
+              "late_fee": 0
+            },
+            "R2": {
+              "late_fee": 0
+            }
+          },
+          "why": "The final grace day is free under both readings."
+        }
+      ],
+      "resolution_question": "If payment passes the grace period, are fees charged for the grace days too?"
+    },
+    {
+      "id": "A10",
+      "classification": "ambiguous",
+      "domain": "Travel reimbursement",
+      "title": "Meals excluding tips",
+      "policy_text": "Business-travel meals are reimbursed up to 40 credits per day, excluding tips.",
+      "ambiguity": {
+        "summary": "Excluding tips may exclude tips from reimbursement or exclude them only from the cap.",
+        "span": "up to 40 credits per day, excluding tips"
+      },
+      "ambiguity_tags": [
+        "exclusion_scope"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "meal_amount": {
+            "type": "integer",
+            "description": "Combined eligible meal cost for one travel day, before tips, in credits.",
+            "minimum": 0
+          },
+          "tips": {
+            "type": "integer",
+            "description": "Tips paid for those meals, in credits.",
+            "minimum": 0
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "reimbursement": {
+            "type": "number",
+            "description": "Reimbursement in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Tips not reimbursed",
+          "interpretation": "Reimburse the capped meal cost and none of the tips.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "reimbursement": {
+                    "op": "min",
+                    "args": [
+                      {
+                        "field": "meal_amount"
+                      },
+                      40
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Tips outside cap",
+          "interpretation": "Cap meal cost at 40 credits; reimburse tips in addition.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "reimbursement": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "min",
+                        "args": [
+                          {
+                            "field": "meal_amount"
+                          },
+                          40
+                        ]
+                      },
+                      {
+                        "field": "tips"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "meal_amount": 50,
+            "tips": 8
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reimbursement": 40
+            },
+            "R2": {
+              "reimbursement": 48
+            }
+          },
+          "why": "Meal spending exceeds the cap and tips are positive."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "meal_amount": 30,
+            "tips": 5
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reimbursement": 30
+            },
+            "R2": {
+              "reimbursement": 35
+            }
+          },
+          "why": "Even below the cap, tip treatment changes payment."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "meal_amount": 50,
+            "tips": 0
+          },
+          "expected_by_reading": {
+            "R1": {
+              "reimbursement": 40
+            },
+            "R2": {
+              "reimbursement": 40
+            }
+          },
+          "why": "There are no tips to treat differently."
+        }
+      ],
+      "resolution_question": "Are tips ineligible for reimbursement, or reimbursed separately outside the daily cap?"
+    },
+    {
+      "id": "A11",
+      "classification": "ambiguous",
+      "domain": "Subscription renewals",
+      "title": "Month-end renewal drift",
+      "policy_text": "Your subscription renews on the same day each month. If that day does not exist in a month, it renews on the last day of that month.",
+      "ambiguity": {
+        "summary": "After a short month, the next renewal may return to the original day or keep the adjusted day.",
+        "span": "the same day each month"
+      },
+      "ambiguity_tags": [
+        "recurrence_anchor"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "original_day": {
+            "type": "integer",
+            "description": "Original subscription day of month.",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "previous_renewal_day": {
+            "type": "integer",
+            "description": "Day of month on which the immediately preceding renewal actually occurred.",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "days_in_target_month": {
+            "type": "integer",
+            "description": "Length of the month immediately after the previous renewal month.",
+            "enum": [
+              28,
+              29,
+              30,
+              31
+            ]
+          }
+        },
+        "constraints": [
+          {
+            "op": "le",
+            "args": [
+              {
+                "field": "previous_renewal_day"
+              },
+              {
+                "field": "original_day"
+              }
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "renewal_day": {
+            "type": "integer",
+            "description": "Day of month of the next renewal."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Original-day anchor",
+          "interpretation": "Use the original subscription day, clamped to the target month length.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "renewal_day": {
+                    "op": "min",
+                    "args": [
+                      {
+                        "field": "original_day"
+                      },
+                      {
+                        "field": "days_in_target_month"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Previous-renewal anchor",
+          "interpretation": "Use the last actual renewal day, clamped to the target month length.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "renewal_day": {
+                    "op": "min",
+                    "args": [
+                      {
+                        "field": "previous_renewal_day"
+                      },
+                      {
+                        "field": "days_in_target_month"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "original_day": 31,
+            "previous_renewal_day": 28,
+            "days_in_target_month": 31
+          },
+          "expected_by_reading": {
+            "R1": {
+              "renewal_day": 31
+            },
+            "R2": {
+              "renewal_day": 28
+            }
+          },
+          "why": "A January 31 start renewed on February 28; the target month is March in a non-leap year."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "original_day": 30,
+            "previous_renewal_day": 28,
+            "days_in_target_month": 31
+          },
+          "expected_by_reading": {
+            "R1": {
+              "renewal_day": 30
+            },
+            "R2": {
+              "renewal_day": 28
+            }
+          },
+          "why": "A January 30 start renewed on February 28; the target month is March in a non-leap year."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "original_day": 15,
+            "previous_renewal_day": 15,
+            "days_in_target_month": 31
+          },
+          "expected_by_reading": {
+            "R1": {
+              "renewal_day": 15
+            },
+            "R2": {
+              "renewal_day": 15
+            }
+          },
+          "why": "The anchor has not changed."
+        }
+      ],
+      "resolution_question": "After a short month, does renewal return to the original day or keep the adjusted day?"
+    },
+    {
+      "id": "A12",
+      "classification": "ambiguous",
+      "domain": "Education assessment",
+      "title": "Rounded passing average",
+      "policy_text": "An average of at least 70% is required to pass. Final averages are rounded to the nearest whole percent, with halves rounded up.",
+      "ambiguity": {
+        "summary": "The text does not say whether pass/fail is decided before or after rounding.",
+        "span": "An average of at least 70% is required to pass. Final averages are rounded"
+      },
+      "ambiguity_tags": [
+        "rounding_order"
+      ],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "raw_average_percent": {
+            "type": "number",
+            "description": "Exact unrounded final average as a percent, not a ratio.",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "passed": {
+            "type": "boolean",
+            "description": "Whether the final assessment is passed."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Decide before rounding",
+          "interpretation": "Apply the pass threshold to the raw average; rounding is only for display.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "passed": {
+                    "op": "ge",
+                    "args": [
+                      {
+                        "field": "raw_average_percent"
+                      },
+                      70
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "R2",
+          "name": "Decide after rounding",
+          "interpretation": "Round the final average, then apply the pass threshold.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "passed": {
+                    "op": "ge",
+                    "args": [
+                      {
+                        "op": "round_half_up",
+                        "args": [
+                          {
+                            "field": "raw_average_percent"
+                          },
+                          0
+                        ]
+                      },
+                      70
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [
+        {
+          "id": "D1",
+          "inputs": {
+            "raw_average_percent": 69.5
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": false
+            },
+            "R2": {
+              "passed": true
+            }
+          },
+          "why": "A half percent rounds up to the threshold."
+        },
+        {
+          "id": "D2",
+          "inputs": {
+            "raw_average_percent": 69.99
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": false
+            },
+            "R2": {
+              "passed": true
+            }
+          },
+          "why": "The raw value is below 70 but displays as 70."
+        }
+      ],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "raw_average_percent": 70
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": true
+            },
+            "R2": {
+              "passed": true
+            }
+          },
+          "why": "The raw value itself reaches the threshold."
+        }
+      ],
+      "resolution_question": "Is the pass threshold applied before or after rounding the final average?"
+    },
+    {
+      "id": "C01",
+      "classification": "unambiguous_control",
+      "domain": "Shipping",
+      "title": "CONTROL: explicit post-voucher threshold",
+      "policy_text": "Use the merchandise total after subtracting vouchers to decide shipping. If that amount is at least 5,000 credits, shipping is 0 credits; otherwise shipping is 600 credits. Ignore shipping itself when testing the threshold.",
+      "ambiguity": null,
+      "ambiguity_tags": [],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "merchandise_total": {
+            "type": "integer",
+            "description": "Merchandise value before vouchers, in credits.",
+            "minimum": 0
+          },
+          "voucher": {
+            "type": "integer",
+            "description": "Voucher reduction, in credits.",
+            "minimum": 0
+          }
+        },
+        "constraints": [
+          {
+            "op": "le",
+            "args": [
+              {
+                "field": "voucher"
+              },
+              {
+                "field": "merchandise_total"
+              }
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "shipping": {
+            "type": "number",
+            "description": "Shipping charge in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Explicit post-voucher rule",
+          "interpretation": "Apply the stated inclusive threshold after vouchers.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "ge",
+                  "args": [
+                    {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "field": "merchandise_total"
+                        },
+                        {
+                          "field": "voucher"
+                        }
+                      ]
+                    },
+                    5000
+                  ]
+                },
+                "result": {
+                  "shipping": 0
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "shipping": 600
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "merchandise_total": 5000,
+            "voucher": 600
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 600
+            }
+          },
+          "why": "The policy explicitly resolves the A01 witness."
+        },
+        {
+          "id": "G2",
+          "inputs": {
+            "merchandise_total": 5500,
+            "voucher": 500
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 0
+            }
+          },
+          "why": "The exact threshold is explicitly included."
+        },
+        {
+          "id": "G3",
+          "inputs": {
+            "merchandise_total": 5499,
+            "voucher": 500
+          },
+          "expected_by_reading": {
+            "R1": {
+              "shipping": 600
+            }
+          },
+          "why": "One credit below the threshold incurs shipping."
+        }
+      ],
+      "resolution_question": null,
+      "control_reason": "The policy explicitly fixes the disputed choice in its paired ambiguous fixture.",
+      "paired_ambiguous_rule": "A01"
+    },
+    {
+      "id": "C02",
+      "classification": "unambiguous_control",
+      "domain": "Retail discounts",
+      "title": "CONTROL: larger discount only",
+      "policy_text": "Members receive 10% off the list price. Sale items receive 20% off the list price. If both apply, use only the larger discount; never combine discounts. If neither applies, charge the list price. Round the final payable amount to two decimal places, with halves rounded up.",
+      "ambiguity": null,
+      "ambiguity_tags": [],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "list_price": {
+            "type": "integer",
+            "description": "Price before either discount, in credits.",
+            "minimum": 0
+          },
+          "member": {
+            "type": "boolean",
+            "description": "Whether the buyer is a member."
+          },
+          "sale_item": {
+            "type": "boolean",
+            "description": "Whether the item is in the sale."
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "payable": {
+            "type": "number",
+            "description": "Final merchandise amount payable, in credits."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Explicit best-discount rule",
+          "interpretation": "Apply only the larger applicable list-price discount.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": {
+                  "op": "and",
+                  "args": [
+                    {
+                      "field": "member"
+                    },
+                    {
+                      "field": "sale_item"
+                    }
+                  ]
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "member"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.9
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": {
+                  "field": "sale_item"
+                },
+                "result": {
+                  "payable": {
+                    "op": "round_half_up",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "field": "list_price"
+                          },
+                          0.8
+                        ]
+                      },
+                      2
+                    ]
+                  }
+                }
+              },
+              {
+                "when": true,
+                "result": {
+                  "payable": {
+                    "field": "list_price"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "list_price": 10000,
+            "member": true,
+            "sale_item": true
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 8000
+            }
+          },
+          "why": "The overlapping case explicitly uses 20% only."
+        },
+        {
+          "id": "G2",
+          "inputs": {
+            "list_price": 10000,
+            "member": true,
+            "sale_item": false
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 9000
+            }
+          },
+          "why": "Only membership applies."
+        },
+        {
+          "id": "G3",
+          "inputs": {
+            "list_price": 101,
+            "member": false,
+            "sale_item": true
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 80.8
+            }
+          },
+          "why": "Only the sale applies."
+        },
+        {
+          "id": "G4",
+          "inputs": {
+            "list_price": 10000,
+            "member": false,
+            "sale_item": false
+          },
+          "expected_by_reading": {
+            "R1": {
+              "payable": 10000
+            }
+          },
+          "why": "No discount applies."
+        }
+      ],
+      "resolution_question": null,
+      "control_reason": "The policy explicitly fixes the disputed choice in its paired ambiguous fixture.",
+      "paired_ambiguous_rule": "A02"
+    },
+    {
+      "id": "C03",
+      "classification": "unambiguous_control",
+      "domain": "Education assessment",
+      "title": "CONTROL: raw-average threshold",
+      "policy_text": "Pass if and only if the unrounded final average is at least 70%. Round averages to the nearest whole percent only for display, with halves rounded up. A displayed rounded value must not affect pass or fail.",
+      "ambiguity": null,
+      "ambiguity_tags": [],
+      "input_schema": {
+        "additional_fields": false,
+        "fields": {
+          "raw_average_percent": {
+            "type": "number",
+            "description": "Exact unrounded final average as a percent, not a ratio.",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "constraints": []
+      },
+      "output_schema": {
+        "type": "object",
+        "fields": {
+          "passed": {
+            "type": "boolean",
+            "description": "Whether the final assessment is passed."
+          }
+        }
+      },
+      "readings": [
+        {
+          "id": "R1",
+          "name": "Explicit raw-average rule",
+          "interpretation": "Use the unrounded value for pass/fail.",
+          "decision_table": {
+            "hit_policy": "FIRST",
+            "rows": [
+              {
+                "when": true,
+                "result": {
+                  "passed": {
+                    "op": "ge",
+                    "args": [
+                      {
+                        "field": "raw_average_percent"
+                      },
+                      70
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "disagreement_cases": [],
+      "agreement_cases": [
+        {
+          "id": "G1",
+          "inputs": {
+            "raw_average_percent": 69.5
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": false
+            }
+          },
+          "why": "Rounding up cannot create a pass."
+        },
+        {
+          "id": "G2",
+          "inputs": {
+            "raw_average_percent": 70
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": true
+            }
+          },
+          "why": "The exact threshold passes."
+        },
+        {
+          "id": "G3",
+          "inputs": {
+            "raw_average_percent": 69.99
+          },
+          "expected_by_reading": {
+            "R1": {
+              "passed": false
+            }
+          },
+          "why": "An almost-passing raw average still fails."
+        }
+      ],
+      "resolution_question": null,
+      "control_reason": "The policy explicitly fixes the disputed choice in its paired ambiguous fixture.",
+      "paired_ambiguous_rule": "A12"
+    }
+  ]
+}
