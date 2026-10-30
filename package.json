@@ -1,0 +1,30 @@
+{
+  "name": "rulefork-evidence",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Concurrent, evidence-grounded business-rule interpretations on Mozaik",
+  "bin": {
+    "rulefork": "dist/src/cli.js"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --require ./scripts/offline.cjs --test dist/test/*.test.js",
+    "demo": "npm run build && node dist/src/cli.js A01 --mock",
+    "rulefork": "node dist/src/cli.js",
+    "trace": "node dist/src/trace-cli.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.74.0",
+    "@google/genai": "2.32.0",
+    "@mozaik-ai/core": "4.1.0",
+    "decimal.js": "10.6.0",
+    "dotenv": "16.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.130",
+    "typescript": "5.9.3"
+  }
+}
