@@ -1,5 +1,7 @@
 # RuleFork Evidence
 
+> **Status:** built during the NTP Novi Sad AI Hackathon by JigJoy (30–31 October 2026) for the Freestyle track, but **not submitted**. Each team could enter one project; this team entered [Evidence to Pilot](https://github.com/Driedsandwich/evidence-to-pilot) (EINSTEIN track). The live runs recorded in `runs/` are real and kept as evidence.
+
 **Find the business decision hiding inside an ambiguous rule.** RuleFork Evidence helps product owners, business analysts and QA engineers turn plain-language policies into concrete tests before implementation. Three interpreter agents independently build executable decision tables while an ambiguity scout and counterexample hunter work alongside them. An evidence critic checks their readings, then the hunter executes them on identical inputs. The result is a Markdown report with disagreements, exact source wording and proposed clarifications, plus JSON and a trace. If the accepted readings agree on tested inputs, it says so; unfinished exploration is reported as incomplete.
 
 Built in TypeScript with **Mozaik 4.1.0**, pinned exactly with an npm lockfile, for JigJoy's [Freestyle track](https://jigjoy.ai/tracks/freestyle).
