@@ -234,3 +234,7 @@ Exact quotes prove that text exists, not that it entails an interpretation. A li
 ## Scope of work
 
 The application code, tests, CLI, and reports were written during the NTP Novi Sad AI Hackathon, starting on 30 October 2026 after the 10:00 CET kickoff. **`docs/prep/` was prepared before the event** and contains research notes and synthetic test material; it remains unchanged. Mozaik, provider SDKs, TypeScript, dotenv, and decimal.js are existing libraries. See [NEXT_STEPS.md](NEXT_STEPS.md) for the handoff and three highest-impact improvements, [verification](docs/VERIFICATION.md) for commands/results, and [API checks](docs/API_NOTES.md) for implementation references.
+
+## License
+
+[MIT License](LICENSE). The short passages quoted from other projects in `docs/prep/mozaik_reference.md` remain their authors’ work and are not covered.
